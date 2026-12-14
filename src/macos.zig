@@ -226,3 +226,25 @@ pub fn performOcr(arena: std.mem.Allocator, token: napi.CancelToken, request: ty
         .lines = lines.items,
     };
 }
+
+/// The languages `VNRecognizeTextRequest` recognizes at `accuracy`
+/// (BCP 47 tags; macOS 12+, empty before).
+pub fn supportedLanguages(arena: std.mem.Allocator, accuracy: types.OcrAccuracy) ![]const []const u8 {
+    load_once.call();
+    const rt = runtime orelse return &.{};
+    const pool = rt.poolPush();
+    defer rt.poolPop(pool);
+
+    const request = send(id, rt, send(id, rt, try class(rt, "VNRecognizeTextRequest"), "alloc", .{}), "init", .{}) orelse return &.{};
+    defer send(void, rt, request, "release", .{});
+    send(void, rt, request, "setRecognitionLevel:", .{@as(NSInteger, if (accuracy == .Fast) 1 else 0)});
+
+    const selector = "supportedRecognitionLanguagesAndReturnError:";
+    if (send(BOOL, rt, request, "respondsToSelector:", .{rt.registerName(selector)}) != YES) return &.{};
+    var ns_error: id = null;
+    const languages = send(id, rt, request, selector, .{&ns_error}) orelse return &.{};
+    const count = send(NSUInteger, rt, languages, "count", .{});
+    const out = try arena.alloc([]const u8, count);
+    for (out, 0..) |*tag, i| tag.* = try arena.dupe(u8, utf8(rt, send(id, rt, languages, "objectAtIndex:", .{@as(NSUInteger, i)})));
+    return out;
+}

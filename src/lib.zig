@@ -149,6 +149,13 @@ pub fn normalizedBoundingBox(left: f64, top: f64, right: f64, bottom: f64) ?OcrB
     return geometry.normalizedBoundingBox(left, top, right, bottom);
 }
 
+/// The languages the system OCR engine recognizes here, as BCP 47 tags:
+/// Vision's list for `accuracy` on macOS 12+, the OCR languages installed
+/// on Windows, and `[]` where there is no engine.
+pub fn supportedLanguages(alloc: std.mem.Allocator, accuracy: ?OcrAccuracy) ![]const []const u8 {
+    return backend.supportedLanguages(alloc, accuracy orelse .Accurate);
+}
+
 /// Which engine `recognize` uses here: `'vision'`, `'windows.media.ocr'`,
 /// or `'none'` (Linux and others; in browsers, see `browser-ocr.mjs`).
 pub fn engine() []const u8 {

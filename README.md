@@ -50,6 +50,23 @@ Thêm so với bản gốc: `engine()` (`'vision'` / `'windows.media.ocr'` / `'n
 `fromTextDetections(detections, width, height)` (phần hậu xử lý dùng chung với
 trình duyệt) và `normalizedBoundingBox(...)`.
 
+## PDF scan → bôi đen, copy được (dùng với EmbedPDF)
+
+Chèn lớp chữ vô hình (kết quả OCR) vào PDF dạng ảnh. Trang trông y nguyên, còn EmbedPDF hay bất kỳ trình xem nào cũng bôi đen, copy và tìm kiếm được.
+
+```sh
+npm i system-ocr @embedpdf/pdfium
+npx system-ocr-pdf scan.pdf --lang vi-VN     # -> scan.ocr.pdf
+npx system-ocr-pdf --languages               # các ngôn ngữ máy này đọc được
+```
+
+```js
+import { makeSearchablePdf } from 'system-ocr/searchable-pdf'
+const { pdf, pages } = await makeSearchablePdf(buf, { preferredLangs: ['vi-VN'] })
+```
+
+Chi tiết xem trang [Searchable PDF](https://hunghg255.github.io/napi-zig-system-ocr/vi/guide/searchable-pdf).
+
 ## WebAssembly trên trình duyệt — chạy được không?
 
 **Module wasm chạy được** (đã kiểm tra trong Chromium headless qua emnapi),

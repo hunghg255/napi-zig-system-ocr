@@ -32,6 +32,10 @@
       "types": "./browser-ocr.d.mts",
       "default": "./browser-ocr.mjs"
     },
+    "./searchable-pdf": {
+      "types": "./searchable-pdf.d.mts",
+      "default": "./searchable-pdf.mjs"
+    },
     "./wasm32-wasi": {
       "types": "./wasm/wasm32-wasi/index.d.mts",
       "default": "./wasm/wasm32-wasi/index.mjs"
@@ -54,7 +58,11 @@
     "browser.d.mts",
     "browser-ocr.mjs",
     "browser-ocr.d.mts",
-    "wasm"
+    "wasm",
+    "searchable-pdf.mjs",
+    "searchable-pdf.d.mts",
+    "fonts",
+    "bin"
   ],
   "napi": {
     "name": "system-ocr",
@@ -77,13 +85,15 @@
     "version": "napi-zig version",
     "release": "napi-zig build --all && napi-zig artifacts && napi-zig publish",
     "test": "node --test",
-    "test:zig": "zig build test"
+    "test:zig": "zig build test",
+    "fixtures": "node test/fixtures/make-scans.mjs"
   },
   "devDependencies": {
-    "@hunghg255/napi-zig-cli": "^1.24.0",
+    "@embedpdf/pdfium": "^2.15.1",
     "@emnapi/core": "^1.4.0",
     "@emnapi/runtime": "^1.4.0",
-    "@emnapi/wasi-threads": "^1.0.0"
+    "@emnapi/wasi-threads": "^1.0.0",
+    "@hunghg255/napi-zig-cli": "^1.24.0"
   },
   "license": "MIT",
   "typesVersions": {
@@ -115,5 +125,16 @@
   },
   "engines": {
     "node": ">= 18.17"
+  },
+  "bin": {
+    "system-ocr-pdf": "bin/system-ocr-pdf.mjs"
+  },
+  "peerDependencies": {
+    "@embedpdf/pdfium": "^2.15.1"
+  },
+  "peerDependenciesMeta": {
+    "@embedpdf/pdfium": {
+      "optional": true
+    }
   }
 }

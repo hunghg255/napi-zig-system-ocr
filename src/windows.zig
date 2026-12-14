@@ -80,6 +80,7 @@ const slot = struct {
     // ILanguageFactory
     const create_language = 6;
     // IOcrEngineStatics
+    const available_recognizer_languages = 7;
     const try_create_from_language = 9;
     const try_create_from_user_profile_languages = 10;
     // IOcrEngine
@@ -96,6 +97,8 @@ const slot = struct {
     const line_text = 7;
     // IOcrWord
     const word_bounding_rect = 6;
+    // ILanguage
+    const language_tag = 6;
     // IReference<double>
     const reference_value = 6;
 };
@@ -390,4 +393,32 @@ fn performOcrInner(arena: std.mem.Allocator, token: napi.CancelToken, request: t
     }
 
     return .{ .text = text, .confidence = 1.0, .lines = lines.items };
+}
+
+/// The OCR languages installed on this machine (`OcrEngine.AvailableRecognizerLanguages`).
+pub fn supportedLanguages(arena: std.mem.Allocator, accuracy: types.OcrAccuracy) ![]const []const u8 {
+    _ = accuracy;
+    api_once.call();
+    const a = api orelse return &.{};
+    const str: Strings = .{ .a = a };
+    const init_hr = a.RoInitialize(RO_INIT_MULTITHREADED);
+    if (init_hr < 0 and init_hr != RPC_E_CHANGED_MODE) try check(init_hr);
+    defer if (init_hr >= 0) a.RoUninitialize();
+
+    const statics = try str.factory(arena, "Windows.Media.Ocr.OcrEngine", &IID_IOcrEngineStatics);
+    defer release(statics);
+    const view = (try getObject(statics, slot.available_recognizer_languages)) orelse return &.{};
+    defer release(view);
+    const count = try getValue(u32, view, slot.vector_size);
+    var out: std.ArrayList([]const u8) = try .initCapacity(arena, count);
+    for (0..count) |index| {
+        var lang_out: ?*anyopaque = null;
+        try check(method(fn (Object, u32, *?*anyopaque) callconv(WINAPI) HRESULT, view, slot.vector_get_at)(view, @intCast(index), &lang_out));
+        const lang = lang_out orelse continue;
+        defer release(lang);
+        const tag = try getValue(HSTRING, lang, slot.language_tag);
+        defer str.delete(tag);
+        out.appendAssumeCapacity(try str.toUtf8(arena, tag));
+    }
+    return out.items;
 }
