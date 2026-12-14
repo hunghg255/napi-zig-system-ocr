@@ -1,0 +1,18 @@
+{
+  "name": "system-ocr-website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The system-ocr documentation site and playground (VitePress); not a published package",
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-wasm.mjs",
+    "docs:dev": "node scripts/sync-wasm.mjs && vitepress dev",
+    "docs:build": "node scripts/sync-wasm.mjs && vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4",
+    "@emnapi/core": "^1.4.0",
+    "@emnapi/runtime": "^1.4.0"
+  }
+}

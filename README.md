@@ -5,6 +5,9 @@ sang **Zig** với [napi-zig](https://github.com/hunghg255/napi-zig): OCR bằng
 engine có sẵn của hệ điều hành, cùng API với bản Rust, kèm bản
 **WebAssembly chạy trên trình duyệt**.
 
+📖 **Docs + Playground:** <https://hunghg255.github.io/napi-zig-system-ocr/>
+(mã nguồn trong `website/`, `cd website && npm install && npm run docs:dev`).
+
 | Nền tảng | Engine | Cách gọi từ Zig |
 | --- | --- | --- |
 | macOS 10.15+ (x64, arm64) | Vision `VNRecognizeTextRequest` | Objective-C runtime (`objc_msgSend`), `dlopen` Vision.framework lúc chạy |
@@ -87,7 +90,7 @@ Demo: `npm run build:wasm && npm run demo` rồi mở
 | wasm32-wasi trong Node.js và qua loader trình duyệt | ✅ |
 | Chromium headless: tải wasm, `createImageBitmap`, detector, Zig hậu xử lý, vẽ bbox | ✅ (detector giả lập — Linux không có backend) |
 | Chromium + cờ trên Linux → lỗi `TextDetectorUnavailable` rõ ràng | ✅ |
-| OCR thật trên macOS / Windows | ⏳ chạy trong GitHub Actions (`macos-latest`, `windows-latest`) — bản này chưa được chạy trên máy Mac/Windows thật |
+| OCR thật trên macOS arm64 (Vision, Accurate + Fast) và Windows x64 (Windows.Media.Ocr), Node 22 & 24 | ✅ GitHub Actions (`macos-latest`, `windows-latest`) |
 
 Khác biệt so với bản Rust: chưa port nhánh Swift sidecar
 `RecognizeDocumentsRequest` (macOS 26+, cần `swiftc`); luôn dùng

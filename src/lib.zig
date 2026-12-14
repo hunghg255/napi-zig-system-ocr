@@ -137,8 +137,10 @@ pub fn recognize(
 /// Builds an `OcrResult` from what the browser's `TextDetector.detect()`
 /// returned (or any engine reporting pixel rectangles): orders the lines
 /// for reading, normalizes their boxes to the image and formats the text.
-pub fn fromTextDetections(alloc: std.mem.Allocator, detections: []const TextDetection, imageWidth: f64, imageHeight: f64) !OcrResult {
-    return browser.fromTextDetections(alloc, detections, imageWidth, imageHeight);
+pub fn fromTextDetections(alloc: std.mem.Allocator, detections: []const TextDetection, imageWidth: f64, imageHeight: f64) napi.Result(OcrResult) {
+    const result = browser.fromTextDetections(alloc, detections, imageWidth, imageHeight) catch |err|
+        return .fail(@errorName(err), defaultMessage(err));
+    return .{ .ok = result };
 }
 
 /// Normalizes edges already relative to the image (`0..1`) into a clamped

@@ -28,6 +28,10 @@
       "default": "./index.js"
     },
     "./package.json": "./package.json",
+    "./browser-ocr.mjs": {
+      "types": "./browser-ocr.d.mts",
+      "default": "./browser-ocr.mjs"
+    },
     "./wasm32-wasi": {
       "types": "./wasm/wasm32-wasi/index.d.mts",
       "default": "./wasm/wasm32-wasi/index.mjs"
