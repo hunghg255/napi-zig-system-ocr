@@ -1,0 +1,115 @@
+{
+  "name": "system-ocr",
+  "version": "0.1.0",
+  "description": "OCR via the system provided API (Vision on macOS, Windows.Media.Ocr on Windows), written in Zig with napi-zig; WebAssembly build for browsers",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "browser": "browser.mjs",
+  "exports": {
+    ".": {
+      "node": {
+        "import": {
+          "types": "./index.d.mts",
+          "default": "./index.mjs"
+        },
+        "default": {
+          "types": "./index.d.ts",
+          "default": "./index.js"
+        }
+      },
+      "browser": {
+        "types": "./browser.d.mts",
+        "default": "./browser.mjs"
+      },
+      "types": {
+        "import": "./browser.d.mts",
+        "default": "./index.d.ts"
+      },
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json",
+    "./wasm32-wasi": {
+      "types": "./wasm/wasm32-wasi/index.d.mts",
+      "default": "./wasm/wasm32-wasi/index.mjs"
+    },
+    "./wasm32-wasi/load": {
+      "types": "./wasm/wasm32-wasi/load.d.mts",
+      "default": "./wasm/wasm32-wasi/load.mjs"
+    },
+    "./wasm32-wasi/wasm": {
+      "types": "./wasm/wasm32-wasi/wasm.d.mts",
+      "default": "./wasm/wasm32-wasi/wasm.mjs"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "index.mjs",
+    "index.d.mts",
+    "browser.mjs",
+    "browser.d.mts",
+    "browser-ocr.mjs",
+    "browser-ocr.d.mts",
+    "wasm"
+  ],
+  "napi": {
+    "name": "system-ocr",
+    "targets": [
+      "darwin-x64",
+      "darwin-arm64",
+      "win32-x64",
+      "win32-arm64",
+      "wasm32-wasi"
+    ]
+  },
+  "scripts": {
+    "build": "napi-zig build",
+    "build:debug": "napi-zig build --debug",
+    "dev": "napi-zig build --watch --debug --run \"node --test\"",
+    "build:all": "napi-zig build --all",
+    "build:wasm": "napi-zig build --target wasm32-wasi",
+    "demo": "node demo/serve.mjs",
+    "artifacts": "napi-zig artifacts",
+    "version": "napi-zig version",
+    "release": "napi-zig build --all && napi-zig artifacts && napi-zig publish",
+    "test": "node --test",
+    "test:zig": "zig build test"
+  },
+  "devDependencies": {
+    "@hunghg255/napi-zig-cli": "^1.24.0",
+    "@emnapi/core": "^1.4.0",
+    "@emnapi/runtime": "^1.4.0",
+    "@emnapi/wasi-threads": "^1.0.0"
+  },
+  "license": "MIT",
+  "typesVersions": {
+    "*": {
+      "wasm32-wasi": [
+        "./wasm/wasm32-wasi/index.d.mts"
+      ],
+      "wasm32-wasi/load": [
+        "./wasm/wasm32-wasi/load.d.mts"
+      ],
+      "wasm32-wasi/wasm": [
+        "./wasm/wasm32-wasi/wasm.d.mts"
+      ]
+    }
+  },
+  "keywords": [
+    "ocr",
+    "vision",
+    "media-ocr",
+    "text-detection",
+    "zig",
+    "napi-zig",
+    "node-addon",
+    "wasm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/napi-zig-system-ocr.git"
+  },
+  "engines": {
+    "node": ">= 18.17"
+  }
+}

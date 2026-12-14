@@ -1,0 +1,13 @@
+.{
+    .name = .system_ocr,
+    .version = "0.1.0",
+    .fingerprint = 0x81a9d7a0ad82868d,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .napi = .{
+            .url = "https://github.com/hunghg255/napi-zig/archive/refs/tags/v1.24.0.tar.gz",
+            .hash = "napi-1.24.0-C3yal3bVDgC-T0yrMG6B3Mvue47lRxiJNE8zO5CF3oOQ",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

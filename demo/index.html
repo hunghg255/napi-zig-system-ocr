@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>system-ocr - WebAssembly demo</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+      .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+      canvas { max-width: 100%; border: 1px solid #8884; margin-top: 1rem; }
+      pre { background: #8881; padding: 0.75rem; overflow: auto; white-space: pre-wrap; }
+      #status { font-weight: 600; }
+      body[data-status='failed'] #status { color: #e5484d; }
+    </style>
+  </head>
+  <body>
+    <h1>system-ocr in the browser</h1>
+    <p id="engine">loading the WebAssembly module...</p>
+    <div class="row">
+      <input id="file" type="file" accept="image/*" />
+      <button id="sample" type="button">Try the sample image</button>
+      <span id="status"></span>
+    </div>
+    <canvas id="canvas" width="0" height="0"></canvas>
+    <h2>Text</h2>
+    <pre id="output"></pre>
+    <details><summary>OcrResult</summary><pre id="json"></pre></details>
+    <script type="module" src="./main.mjs"></script>
+  </body>
+</html>
