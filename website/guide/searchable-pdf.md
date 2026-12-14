@@ -65,9 +65,11 @@ machine makes `*.ocr.pdf` next to the original, which is kept untouched; the vie
 - The text layer is placed per **line**: selection covers whole words along the line, but the
   characters inside a line are spaced evenly rather than glyph by glyph.
 - Handwriting is recognized poorly or not at all.
-- Which languages are available depends on the OS and the installed language packs: check with
-  `system-ocr-pdf --languages`. On Windows, add the language in *Settings › Time & language ›
-  Language* (with the OCR feature).
+- Which languages are available depends on the OS: check with `system-ocr-pdf --languages`.
+  Tags are matched to the engine's own (`vi-VN` becomes `vi-VT` on Vision).
+- **Vietnamese** (tested in CI on a made-up form): macOS Vision reads it exactly, accents included,
+  in `Accurate` mode (`Fast` has no Vietnamese). Windows.Media.Ocr on the CI machine offered only
+  `en-US` and lost the accents (`Chän doån: Viém phé quån cäp`), so use macOS for Vietnamese records.
 - The bundled font (`fonts/SystemOCRSans-Regular.ttf`, a Noto Sans subset under the OFL) covers
   Latin and Vietnamese. For other scripts pass `font: readFileSync('your.ttf')`. The font is never
   drawn, it only maps characters for copy and search.

@@ -63,9 +63,11 @@ Cách làm thường gặp trong HIS: khi có file scan được tải lên, m�
 - Lớp chữ được đặt theo **dòng**: vùng bôi đen chạy theo dòng, nhưng các ký tự trong một dòng được dàn
   đều chứ không khớp từng nét chữ.
 - Chữ viết tay nhận rất kém hoặc không nhận được.
-- Ngôn ngữ dùng được tuỳ hệ điều hành và gói ngôn ngữ đã cài: kiểm tra bằng
-  `system-ocr-pdf --languages`. Trên Windows, thêm ngôn ngữ trong *Settings › Time & language ›
-  Language* (kèm tính năng OCR).
+- Ngôn ngữ dùng được tuỳ hệ điều hành: kiểm tra bằng `system-ocr-pdf --languages`. Thẻ ngôn ngữ được
+  tự khớp với tên engine dùng (`vi-VN` thành `vi-VT` trên Vision).
+- **Tiếng Việt** (đã thử trên CI với phiếu khám giả): Vision trên macOS đọc đúng hoàn toàn, đủ dấu,
+  ở chế độ `Accurate` (`Fast` không có tiếng Việt). Windows.Media.Ocr trên máy CI chỉ có `en-US` và mất
+  dấu (`Chän doån: Viém phé quån cäp`), nên với bệnh án tiếng Việt hãy chạy trên macOS.
 - Font kèm theo (`fonts/SystemOCRSans-Regular.ttf`, tập con của Noto Sans, giấy phép OFL) có đủ chữ
   Latin và tiếng Việt. Với chữ viết khác, truyền `font: readFileSync('font.ttf')`. Font không bao giờ
   được vẽ ra, nó chỉ để ánh xạ ký tự khi copy và tìm kiếm.

@@ -50,3 +50,10 @@ export declare function extractText(input: Uint8Array, options?: { password?: st
 
 /** The @embedpdf/pdfium module this uses, loaded once. */
 export declare function loadPdfium(): Promise<unknown>
+
+/** Swaps each tag the engine does not list for one it lists with the same language (vi-VN -> vi-VT on Vision). */
+export declare function matchLanguages(
+  addon: { supportedLanguages?: (accuracy?: number | null) => string[] },
+  accuracy: number | null | undefined,
+  langs: string[] | null | undefined,
+): string[] | null | undefined

@@ -1,12 +1,12 @@
 // Regenerates the scanned-PDF fixtures (image-only pages, no text layer):
-//   node test/fixtures/make-scans.mjs        (needs Playwright's Chromium)
+//   node scripts/make-scans.mjs            (needs Playwright's Chromium)
 // The Vietnamese page is a made-up form: no real patient data.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
-const dir = new URL('./', import.meta.url)
+const dir = new URL('../test/fixtures/', import.meta.url)
 
 const form = `<!doctype html><meta charset="utf-8"><style>
   body { margin: 0; width: 1240px; height: 1754px; background: #fbfaf6; font: 30px/1.6 'Times New Roman', serif; color: #1a1a1a; }

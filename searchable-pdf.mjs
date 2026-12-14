@@ -238,8 +238,28 @@ function defaultFont() {
 }
 
 async function defaultRecognize() {
-  const addon = await import('system-ocr')
-  return addon.recognize ?? addon.default.recognize
+  const mod = await import('system-ocr')
+  const addon = mod.recognize ? mod : mod.default
+  return (image, accuracy, langs) => addon.recognize(image, accuracy, matchLanguages(addon, accuracy, langs))
+}
+
+// Engines name languages their own way (Vision says vi-VT for Vietnamese):
+// a tag the engine does not list is swapped for one it lists with the same
+// language, e.g. vi-VN -> vi-VT.
+export function matchLanguages(addon, accuracy, langs) {
+  if (!langs?.length || typeof addon.supportedLanguages !== 'function') return langs
+  let supported
+  try {
+    supported = addon.supportedLanguages(accuracy)
+  } catch {
+    return langs
+  }
+  if (!supported.length) return langs
+  const primary = (tag) => tag.toLowerCase().split(/[-_]/)[0]
+  return langs.map((tag) => {
+    if (supported.some((s) => s.toLowerCase() === tag.toLowerCase())) return tag
+    return supported.find((s) => primary(s) === primary(tag)) ?? tag
+  })
 }
 
 // --- public API ----------------------------------------------------------------------

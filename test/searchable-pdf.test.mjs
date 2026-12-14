@@ -122,9 +122,20 @@ test('with the system OCR', { skip: !hasEngine && 'no system OCR engine here' },
 
   // Vietnamese: printed, not asserted - it depends on the engine and on the
   // languages installed.
+  // vi-VN is matched to the engine's own tag (vi-VT on Vision).
   const langs = addon.supportedLanguages().filter((l) => /^vi/i.test(l))
-  const vi = await makeSearchablePdf(scanVi, { preferredLangs: langs.length ? langs : null })
+  const vi = await makeSearchablePdf(scanVi, { preferredLangs: langs.length ? ['vi-VN'] : null })
   const [viText] = await extractText(vi.pdf)
   console.log(`# Vietnamese page (${langs.length ? langs.join(',') : 'no vi language, default'}):\n${viText.split(/\r?\n/).map((l) => `#   ${l}`).join('\n')}`)
   assert.ok(viText.length > 0)
+  if (langs.length) assert.match(viText, /Chẩn đoán: Viêm phế quản cấp/)
+})
+
+test('language tags are matched to what the engine lists', async () => {
+  const { matchLanguages } = await import('../searchable-pdf.mjs')
+  const vision = { supportedLanguages: () => ['en-US', 'vi-VT', 'zh-Hans'] }
+  assert.deepEqual(matchLanguages(vision, 1, ['vi-VN', 'en-US', 'fr-FR']), ['vi-VT', 'en-US', 'fr-FR'])
+  assert.deepEqual(matchLanguages(vision, 1, ['zh-hans']), ['zh-hans'])
+  assert.equal(matchLanguages(vision, 1, null), null)
+  assert.deepEqual(matchLanguages({ supportedLanguages: () => [] }, 1, ['vi-VN']), ['vi-VN'])
 })
