@@ -1,6 +1,6 @@
 # The documentation site and playground (website/, VitePress). Built on
 # every push and pull request that touches it or the addon; deployed to
-# GitHub Pages from main. Pages must be set to deploy from "GitHub
+# GitHub Pages from the default branch. Pages must be set to deploy from "GitHub
 # Actions" (Settings -> Pages -> Source).
 name: Docs
 
@@ -42,13 +42,13 @@ jobs:
       - run: npm run docs:build
         working-directory: website
       - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
         with:
           path: website/.vitepress/dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
