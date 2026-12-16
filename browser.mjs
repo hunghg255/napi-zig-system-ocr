@@ -6,13 +6,13 @@
 // Node.js, Bun and Deno load index.js instead (native binary first,
 // WebAssembly as the fallback).
 //
-//   import { recognize, OcrAccuracy } from 'system-ocr'
+//   import { recognize, OcrAccuracy } from '@hunghg255/system-ocr'
 //   const { text, lines } = await recognize(file)
 //   await recognize(file, null, ['vi-VN'], null, { engine: 'tesseract' })
 //
 // The line below is kept in step with "napi.targets" by `napi-zig artifacts`.
-export { default, load } from 'system-ocr-wasm32-wasi'
-import addon from 'system-ocr-wasm32-wasi'
+export { default, load } from '@hunghg255/system-ocr-wasm32-wasi'
+import addon from '@hunghg255/system-ocr-wasm32-wasi'
 import { createRecognizer } from './browser-ocr.mjs'
 import { createTesseractRecognizer } from './tesseract-browser.mjs'
 

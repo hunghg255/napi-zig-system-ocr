@@ -153,4 +153,4 @@ degenerate or non-finite geometry.
 See [Browser & WebAssembly](./browser): `recognize`, `isSupported`,
 `createRecognizer`. Tesseract in a Web Worker:
 [`createTesseractRecognizer`](./tesseract#in-the-browser-webassembly)
-(`system-ocr/tesseract-browser`).
+(`@hunghg255/system-ocr/tesseract-browser`).

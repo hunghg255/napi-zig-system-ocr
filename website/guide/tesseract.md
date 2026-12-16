@@ -21,7 +21,7 @@ npx system-ocr-tessdata --list          # what system-ocr finds
 ```
 
 ```js
-import { downloadModels, cacheDir } from 'system-ocr/tessdata'
+import { downloadModels, cacheDir } from '@hunghg255/system-ocr/tessdata'
 await downloadModels(['vi-VN', 'en-US'])
 ```
 
@@ -77,7 +77,7 @@ once, from `tessdata_fast` on GitHub, and the browser keeps them in the Cache
 Storage.
 
 ```js
-import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+import { createTesseractRecognizer } from '@hunghg255/system-ocr/tesseract-browser'
 
 const ocr = createTesseractRecognizer({
   // optional: where the models are ({name} -> vie, eng, ...)
@@ -94,7 +94,7 @@ Node.js. With an `AbortSignal`, an abort ends the worker; the next call starts
 a new one. `preload(['vi-VN'])` downloads the models ahead of time.
 `loadModel('vie', bytes)` gives one you already have.
 
-`recognize` from `'system-ocr'` in a browser uses `TextDetector` when the
+`recognize` from `'@hunghg255/system-ocr'` in a browser uses `TextDetector` when the
 browser has a working one, and Tesseract otherwise. Pass
 `{ engine: 'tesseract' }` as the fifth argument to always use Tesseract.
 

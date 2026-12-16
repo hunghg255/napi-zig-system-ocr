@@ -30,7 +30,7 @@ if (values.help) {
   process.exit(0)
 }
 if (values.languages) {
-  const { supportedLanguages, engine, tesseractLanguages, tesseractVersion } = await import('system-ocr')
+  const { supportedLanguages, engine, tesseractLanguages, tesseractVersion } = await import('@hunghg255/system-ocr')
   if (engine() !== 'tesseract') console.log(`${engine()}: ${supportedLanguages().join(', ') || '(none)'}`)
   const version = tesseractVersion?.()
   if (version) {

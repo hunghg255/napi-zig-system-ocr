@@ -1,6 +1,6 @@
 # What is system-ocr?
 
-`system-ocr` recognizes text in images with the OCR engine the operating
+`@hunghg255/system-ocr` recognizes text in images with the OCR engine the operating
 system already ships, from Node.js. It is a port of
 [`@napi-rs/system-ocr`](https://github.com/Brooooooklyn/system-ocr) (Rust)
 to **Zig**, built with [napi-zig](https://hunghg255.github.io/napi-zig/).

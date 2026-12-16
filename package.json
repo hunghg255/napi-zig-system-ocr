@@ -1,6 +1,6 @@
 {
-  "name": "system-ocr",
-  "version": "0.1.0",
+  "name": "@hunghg255/system-ocr",
+  "version": "0.1.1",
   "description": "OCR via the system provided API (Vision on macOS, Windows.Media.Ocr on Windows) or Tesseract built in (Linux, Vietnamese and 100+ languages), written in Zig with napi-zig; WebAssembly build for browsers, Tesseract included",
   "main": "index.js",
   "types": "index.d.ts",

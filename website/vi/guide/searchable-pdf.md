@@ -1,7 +1,7 @@
 # PDF scan có lớp chữ (EmbedPDF)
 
 PDF scan chỉ là ảnh của từng trang nên trình xem không có gì để bôi đen, copy hay tìm kiếm.
-`system-ocr/searchable-pdf` chạy OCR của hệ điều hành trên từng trang rồi chèn chữ nhận được thành
+`@hunghg255/system-ocr/searchable-pdf` chạy OCR của hệ điều hành trên từng trang rồi chèn chữ nhận được thành
 **một lớp văn bản vô hình** đúng vị trí. Trang trông y hệt bản gốc. Trong mọi trình xem PDF, kể cả
 [EmbedPDF](https://www.embedpdf.com), bạn bôi đen, copy và tìm kiếm được mà không cần plugin gì.
 
@@ -12,7 +12,7 @@ không trang nào bị gửi ra ngoài.
 ## Dòng lệnh
 
 ```sh
-npm i system-ocr @embedpdf/pdfium
+npm i @hunghg255/system-ocr @embedpdf/pdfium
 npx system-ocr-pdf scan.pdf                 # tạo scan.ocr.pdf
 npx system-ocr-pdf scan.pdf out.pdf --lang vi-VN --dpi 300
 npx system-ocr-pdf --languages              # máy này đọc được những ngôn ngữ nào
@@ -24,7 +24,7 @@ Tuỳ chọn: `--lang` (lặp lại được), `--dpi` (mặc định 300), `--f
 ## API
 
 ```js
-import { makeSearchablePdf, extractText } from 'system-ocr/searchable-pdf'
+import { makeSearchablePdf, extractText } from '@hunghg255/system-ocr/searchable-pdf'
 
 const { pdf, pages } = await makeSearchablePdf(readFileSync('scan.pdf'), {
   preferredLangs: ['vi-VN'],
@@ -42,7 +42,7 @@ console.log(await extractText(pdf))
 | `force` | `false` | trang đã có từ 32 ký tự trở lên sẽ được bỏ qua, trừ khi bật |
 | `pages` | tất cả | chỉ số trang, đếm từ 0 |
 | `concurrency` | `2` | số trang OCR cùng lúc |
-| `recognize` | `system-ocr` | hàm OCR riêng `(png, accuracy, langs) => OcrResult`, ví dụ gọi dịch vụ OCR khác |
+| `recognize` | `@hunghg255/system-ocr` | hàm OCR riêng `(png, accuracy, langs) => OcrResult`, ví dụ gọi dịch vụ OCR khác |
 | `signal` | | `AbortSignal` |
 
 Mỗi trang trả về `status`: `ocr`, `skipped` (đã có chữ sẵn) hoặc `failed` (kèm `error`).

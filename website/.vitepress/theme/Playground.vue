@@ -314,7 +314,7 @@ const nodeSnippet = computed(() => {
   const languages = langs.value.split(',').map((s) => s.trim()).filter(Boolean)
   const acc = accuracy.value === 0 ? 'OcrAccuracy.Fast' : 'OcrAccuracy.Accurate'
   const name = image.value?.name ?? 'image.png'
-  return `import { recognize, OcrAccuracy } from 'system-ocr'
+  return `import { recognize, OcrAccuracy } from '@hunghg255/system-ocr'
 
 // Node.js: the system OCR, or Tesseract where it lacks a language.
 // In browsers the same call runs this playground's engines.

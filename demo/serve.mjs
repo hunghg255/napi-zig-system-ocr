@@ -4,7 +4,7 @@
 //
 // then open http://localhost:5173/demo/. It serves the project, resolving
 // the imports of packages as a bundler's dev server would - this package's
-// own ('system-ocr/<target>/load', ...) to the local wasm build next
+// own ('@hunghg255/system-ocr/<target>/load', ...) to the local wasm build next
 // to package.json (what the wasm package carries once published), any
 // other (emnapi) to its ES module in node_modules - and sends the headers
 // that make the page cross-origin isolated, which the threaded build needs
@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const addon = pkg.napi?.name ?? pkg.name.replace(/^@[^/]+\//, '')
 const wasmTargets = (pkg.napi?.targets ?? []).filter((id) => id.startsWith('wasm32-'))
-// What 'system-ocr' itself loads in browsers (browser.mjs).
+// What '@hunghg255/system-ocr' itself loads in browsers (browser.mjs).
 const flavour = wasmTargets.includes('wasm32-wasi') ? 'wasm32-wasi' : wasmTargets[0]
 
 const TYPES = {

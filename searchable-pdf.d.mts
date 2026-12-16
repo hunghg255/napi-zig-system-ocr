@@ -19,7 +19,7 @@ export interface SearchablePdfOptions {
   password?: string
   /** OCR engine. Default `'auto'`: the system one unless it lacks a requested language (or there is none, Linux), then Tesseract. */
   engine?: 'auto' | 'system' | 'tesseract'
-  /** Directory with Tesseract models (`vie.traineddata`, ...); see `system-ocr/tessdata`. */
+  /** Directory with Tesseract models (`vie.traineddata`, ...); see `@hunghg255/system-ocr/tessdata`. */
   tessdata?: string
   /** Replaces the system OCR (another engine, a test). */
   recognize?: (image: Uint8Array, accuracy?: OcrAccuracy | null, preferredLangs?: string[] | null, signal?: AbortSignal | null) => Promise<Pick<OcrResult, 'lines'>>

@@ -20,7 +20,7 @@ npx system-ocr-tessdata --list          # các model system-ocr tìm thấy
 ```
 
 ```js
-import { downloadModels } from 'system-ocr/tessdata'
+import { downloadModels } from '@hunghg255/system-ocr/tessdata'
 await downloadModels(['vi-VN', 'en-US'])
 ```
 
@@ -74,7 +74,7 @@ bị đơ. Ảnh không rời khỏi trang. Chỉ có model được tải về,
 `tessdata_fast` trên GitHub, và trình duyệt giữ chúng trong Cache Storage.
 
 ```js
-import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+import { createTesseractRecognizer } from '@hunghg255/system-ocr/tesseract-browser'
 
 const ocr = createTesseractRecognizer({
   // tuỳ chọn: chỗ để model ({name} -> vie, eng, ...)
@@ -91,7 +91,7 @@ canvas hoặc `<img>`. Kết quả là cùng `OcrResult` như trên Node.js. Khi
 `preload(['vi-VN'])` tải model trước. `loadModel('vie', bytes)` dùng model
 bạn đã có sẵn.
 
-`recognize` của `'system-ocr'` trên trình duyệt dùng `TextDetector` nếu trình
+`recognize` của `'@hunghg255/system-ocr'` trên trình duyệt dùng `TextDetector` nếu trình
 duyệt có bản chạy được, nếu không thì dùng Tesseract. Muốn luôn dùng
 Tesseract thì truyền `{ engine: 'tesseract' }` làm tham số thứ năm.
 

@@ -12,10 +12,10 @@
 // Messages out: { id, result } | { id, error: { name, code, message } }
 //   | { id, progress: { model, loaded, total } }
 //
-// The import below is the package's own entry ('system-ocr/wasm32-wasi/load'):
+// The import below is the package's own entry ('@hunghg255/system-ocr/wasm32-wasi/load'):
 // bundlers resolve it; the docs site copies this file with the path of
 // its copy of the loader instead.
-import { load } from 'system-ocr/wasm32-wasi/load'
+import { load } from '@hunghg255/system-ocr/wasm32-wasi/load'
 
 let settings = { modelUrl: 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/{name}.traineddata', cache: true }
 let addonPromise = null

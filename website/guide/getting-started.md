@@ -12,13 +12,13 @@
 ## Install
 
 ```sh
-npm install system-ocr
+npm install @hunghg255/system-ocr
 npx system-ocr-tessdata vi-VN en-US   # Tesseract models (Linux, or Vietnamese on Windows)
 ```
 
-npm installs only the binary for your platform (`system-ocr-darwin-arm64`,
-`system-ocr-linux-x64-gnu`, …). In browsers, bundlers pick the WebAssembly
-build (`system-ocr-wasm32-wasi`).
+npm installs only the binary for your platform (`@hunghg255/system-ocr-darwin-arm64`,
+`@hunghg255/system-ocr-linux-x64-gnu`, …). In browsers, bundlers pick the WebAssembly
+build (`@hunghg255/system-ocr-wasm32-wasi`).
 
 ## Build from source
 
@@ -40,7 +40,7 @@ packages.
 ## First recognition
 
 ```js
-import { recognize, OcrAccuracy } from 'system-ocr'
+import { recognize, OcrAccuracy } from '@hunghg255/system-ocr'
 
 const result = await recognize('receipt.png')
 console.log(result.text)

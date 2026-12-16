@@ -5,7 +5,7 @@
 // the same; in any viewer - EmbedPDF included - the text can be selected,
 // copied and searched.
 //
-//   import { makeSearchablePdf } from 'system-ocr/searchable-pdf'
+//   import { makeSearchablePdf } from '@hunghg255/system-ocr/searchable-pdf'
 //   const { pdf, pages } = await makeSearchablePdf(await readFile('scan.pdf'), { preferredLangs: ['vi-VN'] })
 //   await writeFile('scan.ocr.pdf', pdf)
 //
@@ -38,7 +38,7 @@ export function loadPdfium() {
     try {
       pkg = await import('@embedpdf/pdfium')
     } catch (err) {
-      throw Object.assign(new Error('system-ocr/searchable-pdf needs @embedpdf/pdfium: npm install @embedpdf/pdfium'), { cause: err })
+      throw Object.assign(new Error('@hunghg255/system-ocr/searchable-pdf needs @embedpdf/pdfium: npm install @embedpdf/pdfium'), { cause: err })
     }
     const wasmBinary = readFileSync(require.resolve('@embedpdf/pdfium/pdfium.wasm'))
     const m = await pkg.init({ wasmBinary })
@@ -238,7 +238,7 @@ function defaultFont() {
 }
 
 async function defaultRecognize({ engine, tessdata } = {}) {
-  const mod = await import('system-ocr')
+  const mod = await import('@hunghg255/system-ocr')
   const addon = mod.recognize ? mod : mod.default
   const engineOptions = engine || tessdata ? { engine: engine ?? null, tessdata: tessdata ?? null } : null
   return (image, accuracy, langs, signal) =>

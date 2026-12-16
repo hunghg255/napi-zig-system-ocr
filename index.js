@@ -8,7 +8,7 @@ const { existsSync } = require('node:fs')
 const { join } = require('node:path')
 
 const ADDON = 'system-ocr'
-const PACKAGE = 'system-ocr'
+const PACKAGE = '@hunghg255/system-ocr'
 
 // Threaded first: it can do everything the single-threaded build can.
 const WASM_IDS = ['wasm32-wasi-threads', 'wasm32-wasi']

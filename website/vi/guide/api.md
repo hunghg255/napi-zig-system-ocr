@@ -139,4 +139,4 @@ không hữu hạn.
 Xem [Trình duyệt & WebAssembly](./browser): `recognize`, `isSupported`,
 `createRecognizer`. Tesseract trong Web Worker:
 [`createTesseractRecognizer`](./tesseract#tren-trinh-duyet-webassembly)
-(`system-ocr/tesseract-browser`).
+(`@hunghg255/system-ocr/tesseract-browser`).

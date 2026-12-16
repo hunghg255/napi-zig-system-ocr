@@ -1,7 +1,7 @@
 # Searchable PDF (EmbedPDF)
 
 A scanned PDF is a picture of each page: a viewer has nothing to select, copy or search.
-`system-ocr/searchable-pdf` runs the system OCR on every page and adds the recognized text
+`@hunghg255/system-ocr/searchable-pdf` runs the system OCR on every page and adds the recognized text
 as an **invisible text layer** in the right place. The page looks exactly the same. In any
 PDF viewer, including [EmbedPDF](https://www.embedpdf.com), you can then drag to select,
 copy and search, with no viewer plugin needed.
@@ -13,7 +13,7 @@ Windows.Media.Ocr on Windows, or the built-in Tesseract, also on Linux): no page
 ## Command line
 
 ```sh
-npm i system-ocr @embedpdf/pdfium
+npm i @hunghg255/system-ocr @embedpdf/pdfium
 npx system-ocr-pdf scan.pdf                 # writes scan.ocr.pdf
 npx system-ocr-pdf scan.pdf out.pdf --lang vi-VN --dpi 300
 npx system-ocr-pdf --languages              # which languages this machine can read
@@ -25,7 +25,7 @@ text), `--pages 1,3-5`, `--password`.
 ## API
 
 ```js
-import { makeSearchablePdf, extractText } from 'system-ocr/searchable-pdf'
+import { makeSearchablePdf, extractText } from '@hunghg255/system-ocr/searchable-pdf'
 
 const { pdf, pages } = await makeSearchablePdf(readFileSync('scan.pdf'), {
   preferredLangs: ['vi-VN'],
@@ -43,7 +43,7 @@ console.log(await extractText(pdf))
 | `force` | `false` | pages with 32+ characters of text are skipped unless set |
 | `pages` | all | zero-based page indexes |
 | `concurrency` | `2` | pages recognized at the same time |
-| `recognize` | `system-ocr` | your own `(png, accuracy, langs) => OcrResult`, e.g. a remote OCR service |
+| `recognize` | `@hunghg255/system-ocr` | your own `(png, accuracy, langs) => OcrResult`, e.g. a remote OCR service |
 | `signal` | | `AbortSignal` |
 
 Each page report has `status`: `ocr`, `skipped` (it had text already) or `failed` (with `error`).

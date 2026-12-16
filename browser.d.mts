@@ -1,5 +1,5 @@
 // The declarations of browser.mjs, which TypeScript reads for
-// 'system-ocr' with a bundler's module resolution ("moduleResolution":
+// '@hunghg255/system-ocr' with a bundler's module resolution ("moduleResolution":
 // "bundler") or the "browser" condition; with Node.js's ("node16",
 // "nodenext") it reads index.d.mts (index.d.ts for a require).
 //
@@ -9,8 +9,8 @@
 // loads: `napi-zig artifacts` keeps the lines below in step with it), and
 // index.js's named exports (Node.js only; in a browser, use the default
 // export).
-export { default, load } from 'system-ocr-wasm32-wasi'
-export type { Addon, LoadOptions } from 'system-ocr-wasm32-wasi'
+export { default, load } from '@hunghg255/system-ocr-wasm32-wasi'
+export type { Addon, LoadOptions } from '@hunghg255/system-ocr-wasm32-wasi'
 export * from './index.js'
 export { createRecognizer } from './browser-ocr.mjs'
 export type { Detector, BrowserImage, Recognizer } from './browser-ocr.mjs'

@@ -4,7 +4,7 @@
 // (once, then kept in the Cache Storage), by default from
 // github.com/tesseract-ocr/tessdata_fast.
 //
-//   import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+//   import { createTesseractRecognizer } from '@hunghg255/system-ocr/tesseract-browser'
 //   const ocr = createTesseractRecognizer()
 //   const { text, lines } = await ocr.recognize(file, null, ['vi-VN'])
 //   ocr.terminate()

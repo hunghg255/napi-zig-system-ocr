@@ -12,13 +12,13 @@
 ## Cài đặt
 
 ```sh
-npm install system-ocr
+npm install @hunghg255/system-ocr
 npx system-ocr-tessdata vi-VN en-US   # model Tesseract (Linux, hoặc tiếng Việt trên Windows)
 ```
 
-npm chỉ cài binary cho nền tảng của bạn (`system-ocr-darwin-arm64`,
-`system-ocr-linux-x64-gnu`, …). Trên trình duyệt, bundler chọn bản
-WebAssembly (`system-ocr-wasm32-wasi`).
+npm chỉ cài binary cho nền tảng của bạn (`@hunghg255/system-ocr-darwin-arm64`,
+`@hunghg255/system-ocr-linux-x64-gnu`, …). Trên trình duyệt, bundler chọn bản
+WebAssembly (`@hunghg255/system-ocr-wasm32-wasi`).
 
 ## Build từ mã nguồn
 
@@ -40,7 +40,7 @@ theo nền tảng.
 ## Lần nhận dạng đầu tiên
 
 ```js
-import { recognize, OcrAccuracy } from 'system-ocr'
+import { recognize, OcrAccuracy } from '@hunghg255/system-ocr'
 
 const result = await recognize('hoa-don.png')
 console.log(result.text)

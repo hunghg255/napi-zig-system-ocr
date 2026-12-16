@@ -1,6 +1,6 @@
 # system-ocr là gì?
 
-`system-ocr` nhận dạng chữ trong ảnh bằng chính engine OCR có sẵn trong hệ
+`@hunghg255/system-ocr` nhận dạng chữ trong ảnh bằng chính engine OCR có sẵn trong hệ
 điều hành, gọi từ Node.js. Đây là bản port của
 [`@napi-rs/system-ocr`](https://github.com/Brooooooklyn/system-ocr) (Rust)
 sang **Zig**, xây bằng [napi-zig](https://hunghg255.github.io/napi-zig/vi/).

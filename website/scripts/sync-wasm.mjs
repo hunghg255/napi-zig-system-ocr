@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true })
 for (const f of files) copyFileSync(root + f, out + f)
 // The worker imports the loader by the package's name; here it is a file.
 const worker = out + 'tesseract-worker.mjs'
-writeFileSync(worker, readFileSync(worker, 'utf8').replace("from 'system-ocr/wasm32-wasi/load'", "from './system-ocr.wasm32-wasi.browser-load.mjs'"))
+writeFileSync(worker, readFileSync(worker, 'utf8').replace("from '@hunghg255/system-ocr/wasm32-wasi/load'", "from './system-ocr.wasm32-wasi.browser-load.mjs'"))
 mkdirSync(fileURLToPath(new URL('../public/samples/', import.meta.url)), { recursive: true })
 for (const f of ['sample.png', 'line-layout.png', 'scan-vi.png']) {
   copyFileSync(`${root}test/fixtures/${f}`, fileURLToPath(new URL(`../public/samples/${f}`, import.meta.url)))

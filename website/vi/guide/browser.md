@@ -35,7 +35,7 @@ Với bundler (Vite, webpack, Rollup, esbuild), entry `browser` của package
 được dùng tự động:
 
 ```js
-import { recognize, isSupported, OcrAccuracy } from 'system-ocr'
+import { recognize, isSupported, OcrAccuracy } from '@hunghg255/system-ocr'
 
 if (isSupported()) {
   const { text, lines } = await recognize(fileInput.files[0])
@@ -48,8 +48,8 @@ if (isSupported()) {
 Không dùng entry của package thì tự tải bản wasm và ghép:
 
 ```js
-import { load } from 'system-ocr/wasm32-wasi/load'
-import { createRecognizer } from 'system-ocr/browser-ocr.mjs'
+import { load } from '@hunghg255/system-ocr/wasm32-wasi/load'
+import { createRecognizer } from '@hunghg255/system-ocr/browser-ocr.mjs'
 
 const addon = await load()
 const { recognize } = createRecognizer(addon)

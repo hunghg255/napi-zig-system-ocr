@@ -30,7 +30,7 @@ zig build test               # unit test Zig (hình học bbox, thứ tự dòng
 Giống hệt bản napi-rs (`index.d.ts` sinh tự động):
 
 ```ts
-import { recognize, OcrAccuracy } from 'system-ocr'
+import { recognize, OcrAccuracy } from '@hunghg255/system-ocr'
 
 const result = await recognize('path/to/image.png')            // hoặc Buffer / Uint8Array
 const fr = await recognize(bytes, OcrAccuracy.Accurate, ['fr'], abortController.signal)
@@ -84,13 +84,13 @@ chữ ("Chấn đoán" thay vì "Chẩn đoán"); Vision trên macOS đọc đú
 Chèn lớp chữ vô hình (kết quả OCR) vào PDF dạng ảnh. Trang trông y nguyên, còn EmbedPDF hay bất kỳ trình xem nào cũng bôi đen, copy và tìm kiếm được.
 
 ```sh
-npm i system-ocr @embedpdf/pdfium
+npm i @hunghg255/system-ocr @embedpdf/pdfium
 npx system-ocr-pdf scan.pdf --lang vi-VN     # -> scan.ocr.pdf
 npx system-ocr-pdf --languages               # các ngôn ngữ máy này đọc được
 ```
 
 ```js
-import { makeSearchablePdf } from 'system-ocr/searchable-pdf'
+import { makeSearchablePdf } from '@hunghg255/system-ocr/searchable-pdf'
 const { pdf, pages } = await makeSearchablePdf(buf, { preferredLangs: ['vi-VN'] })
 ```
 
@@ -119,7 +119,7 @@ nhưng cần hiểu đúng giới hạn:
   TextDetector.
 
 ```js
-import { recognize, isSupported } from 'system-ocr'   // bundler, điều kiện "browser"
+import { recognize, isSupported } from '@hunghg255/system-ocr'   // bundler, điều kiện "browser"
 if (isSupported()) console.log((await recognize(fileInput.files[0])).text)
 ```
 
@@ -129,12 +129,12 @@ Cache Storage. Phiếu khám tiếng Việt mất khoảng 0,5 giây mỗi trang
 Chromium:
 
 ```js
-import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+import { createTesseractRecognizer } from '@hunghg255/system-ocr/tesseract-browser'
 const ocr = createTesseractRecognizer()
 const { text, lines } = await ocr.recognize(file, null, ['vi-VN'])
 ```
 
-`recognize` của `'system-ocr'` trên trình duyệt tự dùng Tesseract khi không có
+`recognize` của `'@hunghg255/system-ocr'` trên trình duyệt tự dùng Tesseract khi không có
 `TextDetector`. Xem [Engine Tesseract](https://hunghg255.github.io/napi-zig-system-ocr/vi/guide/tesseract#tren-trinh-duyet-webassembly).
 
 Demo: `npm run build:wasm && npm run demo` rồi mở
@@ -187,7 +187,7 @@ Objective-C runtime, `Windows.Media.Ocr` on Windows through raw WinRT COM,
 everything loaded at run time so all targets cross-compile from Linux. The
 `wasm32-wasi` build runs in browsers. WebAssembly cannot reach the OS OCR, so
 it recognizes with Tesseract compiled to WebAssembly, run in a Web Worker
-(`system-ocr/tesseract-browser`; the models are downloaded once from
+(`@hunghg255/system-ocr/tesseract-browser`; the models are downloaded once from
 tessdata_fast). It can also use the browser's `TextDetector` (experimental,
 Chromium on macOS/Windows/ChromeOS/Android), with the Zig code doing the
 post-processing. Native OCR on macOS/Windows is exercised by CI only.

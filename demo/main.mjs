@@ -1,7 +1,7 @@
 // The demo page's script. It imports the addon as an app would, by the
-// package's name - 'system-ocr/wasm32-wasi/load' - and demo/serve.mjs,
+// package's name - '@hunghg255/system-ocr/wasm32-wasi/load' - and demo/serve.mjs,
 // standing in for a bundler, resolves that to the local build.
-import { load } from 'system-ocr/wasm32-wasi/load'
+import { load } from '@hunghg255/system-ocr/wasm32-wasi/load'
 import { createRecognizer } from '../browser-ocr.mjs'
 import { createTesseractRecognizer } from '../tesseract-browser.mjs'
 
