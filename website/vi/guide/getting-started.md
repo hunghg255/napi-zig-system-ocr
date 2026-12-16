@@ -4,8 +4,21 @@
 
 - Node.js 18.17 trở lên.
 - Để build: [Zig 0.17](https://ziglang.org/download/) (toolchain của napi-zig).
-- Để nhận dạng: macOS 10.15+ hoặc Windows 10+. Trên Windows cần cài gói
-  ngôn ngữ OCR của ngôn ngữ bạn yêu cầu (tiếng Anh thường có sẵn).
+- Để nhận dạng bằng engine hệ thống: macOS 10.15+ hoặc Windows 10+. Trên
+  Windows cần cài gói ngôn ngữ OCR cho ngôn ngữ bạn yêu cầu (tiếng Anh thường
+  có sẵn). Trên Linux, và với ngôn ngữ mà engine hệ thống không có, thư viện
+  dùng [Tesseract](./tesseract) đi kèm.
+
+## Cài đặt
+
+```sh
+npm install system-ocr
+npx system-ocr-tessdata vi-VN en-US   # model Tesseract (Linux, hoặc tiếng Việt trên Windows)
+```
+
+npm chỉ cài binary cho nền tảng của bạn (`system-ocr-darwin-arm64`,
+`system-ocr-linux-x64-gnu`, …). Trên trình duyệt, bundler chọn bản
+WebAssembly (`system-ocr-wasm32-wasi`).
 
 ## Build từ mã nguồn
 
@@ -19,7 +32,8 @@ npm test
 ```
 
 `npx napi-zig build --all` cross-compile mọi target trong `package.json`
-(`darwin-x64`, `darwin-arm64`, `win32-x64`, `win32-arm64`, `wasm32-wasi`)
+(`darwin-x64`, `darwin-arm64`, `win32-x64`, `win32-arm64`, `linux-x64-gnu`,
+`linux-arm64-gnu`, `wasm32-wasi`)
 từ bất kỳ hệ điều hành nào; sau đó `npx napi-zig artifacts` tạo các gói npm
 theo nền tảng.
 
