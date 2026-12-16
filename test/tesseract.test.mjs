@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -33,7 +34,7 @@ test('language tags map to Tesseract models', { skip }, () => {
 })
 
 test('reads lines with boxes and confidence', { skip: noModels }, async () => {
-  for (const image of [fixture('line-layout.png').pathname, readFileSync(fixture('line-layout.png'))]) {
+  for (const image of [fileURLToPath(fixture('line-layout.png')), readFileSync(fixture('line-layout.png'))]) {
     const result = await addon.recognize(image, null, ['en-US'], null, tesseract)
     assert.deepEqual(result.lines.map((l) => l.text), ['TOP', 'BOTTOM'])
     assert.equal(result.text, 'TOP\nBOTTOM')
@@ -69,7 +70,7 @@ test("'auto' reads Vietnamese on every platform", { skip: noModels }, async () =
 test('a missing model is reported with how to get it', { skip }, async () => {
   const empty = await mkdtemp(join(tmpdir(), 'tessdata-'))
   try {
-    await assert.rejects(addon.recognize(fixture('line-layout.png').pathname, null, ['qqq'], null, { engine: 'tesseract', tessdata: empty }), (err) => {
+    await assert.rejects(addon.recognize(fileURLToPath(fixture('line-layout.png')), null, ['qqq'], null, { engine: 'tesseract', tessdata: empty }), (err) => {
       assert.equal(err.code, 'LanguageNotAvailable')
       assert.match(err.message, /system-ocr-tessdata qqq/)
       return true
