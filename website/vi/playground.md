@@ -7,7 +7,9 @@ title: Playground
 
 # Playground
 
-Bản build `wasm32-wasi` thật của addon, tải qua emnapi, dùng cùng
+Bản build `wasm32-wasi` thật của addon, tải qua emnapi:
+[Tesseract](/vi/guide/tesseract#tren-trinh-duyet-webassembly) chạy trong Web
+Worker, hoặc `TextDetector` của trình duyệt qua
 [`browser-ocr.mjs`](/vi/guide/browser). Ảnh không rời khỏi trình duyệt của bạn.
 
 <Playground lang="vi" />

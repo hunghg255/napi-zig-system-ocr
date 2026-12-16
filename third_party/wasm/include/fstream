@@ -1,0 +1,53 @@
+// wasm32-wasi compatibility for Tesseract: libc++ is built without
+// filesystem support there, so <fstream> is empty. A read-only ifstream over
+// stdio, enough for the few places Tesseract reads a text file.
+#pragma once
+#include_next <fstream>
+#if !_LIBCPP_HAS_FILESYSTEM
+#include <cstdio>
+#include <istream>
+#include <streambuf>
+#include <string>
+namespace std {
+class __wasi_stdio_filebuf : public streambuf {
+public:
+  explicit __wasi_stdio_filebuf(const char *name) : file_(name ? fopen(name, "rb") : nullptr) {}
+  ~__wasi_stdio_filebuf() override { close(); }
+  bool is_open() const { return file_ != nullptr; }
+  void close() {
+    if (file_) fclose(file_);
+    file_ = nullptr;
+  }
+
+protected:
+  int_type underflow() override {
+    if (!file_) return traits_type::eof();
+    size_t n = fread(buffer_, 1, sizeof buffer_, file_);
+    if (n == 0) return traits_type::eof();
+    setg(buffer_, buffer_, buffer_ + n);
+    return traits_type::to_int_type(buffer_[0]);
+  }
+
+private:
+  FILE *file_;
+  char buffer_[4096];
+};
+
+// <iosfwd> declares basic_ifstream and `typedef basic_ifstream<char> ifstream`:
+// define that one specialization.
+template <>
+class basic_ifstream<char, char_traits<char>> : public istream {
+public:
+  explicit basic_ifstream(const char *name, ios_base::openmode = ios_base::in) : istream(nullptr), buf_(name) {
+    init(&buf_);
+    if (!buf_.is_open()) setstate(ios_base::failbit);
+  }
+  explicit basic_ifstream(const string &name, ios_base::openmode mode = ios_base::in) : basic_ifstream(name.c_str(), mode) {}
+  bool is_open() const { return buf_.is_open(); }
+  void close() { buf_.close(); }
+
+private:
+  __wasi_stdio_filebuf buf_;
+};
+} // namespace std
+#endif

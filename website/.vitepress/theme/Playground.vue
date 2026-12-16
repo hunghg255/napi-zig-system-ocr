@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The playground: the real wasm32-wasi build of the addon (through emnapi)
-// and browser-ocr.mjs, as an app would use them. Two tools:
-//  - OCR an image with the browser's TextDetector, finished in Zig;
+// and browser-ocr.mjs / tesseract-browser.mjs, as an app would use them.
+// Two tools:
+//  - OCR an image with Tesseract compiled to WebAssembly (in a Web Worker),
+//    or with the browser's TextDetector finished in Zig;
 //  - run the Zig post-processing (fromTextDetections) on detections you
 //    edit, which works in every browser.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
@@ -26,7 +28,13 @@ const messages = {
     samples: 'Samples',
     accuracy: 'Accuracy',
     langs: 'Preferred languages',
-    langsHint: 'Used by the native addon; TextDetector takes no hints.',
+    langsHint: 'Tesseract downloads the models for these once (tessdata_fast, cached by the browser); TextDetector takes no hints.',
+    use: 'Engine',
+    tesseract: 'Tesseract (WebAssembly)',
+    textDetector: 'TextDetector (system OCR)',
+    tesseractReady: 'Tesseract {v} (WebAssembly, in a worker)',
+    downloading: 'Downloading {model}.traineddata',
+    recognizeMs: 'recognition',
     run: 'Recognize',
     running: 'Recognizing…',
     text: 'Text',
@@ -40,9 +48,9 @@ const messages = {
     total: 'total',
     node: 'Same call in Node.js (native addon)',
     sendToZig: 'Open these detections in the Zig tab',
-    noEngineTitle: 'This browser cannot recognize text yet',
+    noEngineTitle: 'No TextDetector here: Tesseract recognizes',
     noEngineBody:
-      'Browsers cannot reach the system OCR from WebAssembly. Chromium exposes it as TextDetector on macOS, Windows, ChromeOS and Android, behind chrome://flags/#enable-experimental-web-platform-features (enable it, then restart Chrome). Linux has no backend; Firefox and Safari have no TextDetector. The Zig post-processing tab works everywhere.',
+      'Browsers cannot reach the system OCR from WebAssembly; Chromium exposes it as TextDetector on macOS, Windows, ChromeOS and Android, behind chrome://flags/#enable-experimental-web-platform-features. Everywhere else, Tesseract 5 compiled to WebAssembly runs in a Web Worker: the image never leaves this page, only the language models are downloaded (once).',
     zigIntro:
       'TextDetector reports boxes in pixels and in no particular order. The Zig code (compiled to wasm) orders them into rows, normalizes each box to the image and formats the text. Edit the detections and watch the result update.',
     detections: 'Input: image size and detections',
@@ -71,7 +79,13 @@ const messages = {
     samples: 'Ảnh mẫu',
     accuracy: 'Độ chính xác',
     langs: 'Ngôn ngữ ưu tiên',
-    langsHint: 'Addon native dùng; TextDetector không nhận gợi ý.',
+    langsHint: 'Tesseract tải model cho các ngôn ngữ này một lần (tessdata_fast, trình duyệt lưu cache); TextDetector không nhận gợi ý.',
+    use: 'Engine',
+    tesseract: 'Tesseract (WebAssembly)',
+    textDetector: 'TextDetector (OCR hệ thống)',
+    tesseractReady: 'Tesseract {v} (WebAssembly, chạy trong worker)',
+    downloading: 'Đang tải {model}.traineddata',
+    recognizeMs: 'nhận dạng',
     run: 'Nhận dạng',
     running: 'Đang nhận dạng…',
     text: 'Văn bản',
@@ -85,9 +99,9 @@ const messages = {
     total: 'tổng',
     node: 'Lời gọi tương ứng trong Node.js (addon native)',
     sendToZig: 'Mở các detection này ở tab Zig',
-    noEngineTitle: 'Trình duyệt này chưa nhận dạng được chữ',
+    noEngineTitle: 'Không có TextDetector: Tesseract nhận dạng',
     noEngineBody:
-      'Từ WebAssembly không gọi được OCR của hệ điều hành. Chromium cung cấp nó qua TextDetector trên macOS, Windows, ChromeOS và Android, sau cờ chrome://flags/#enable-experimental-web-platform-features (bật rồi khởi động lại Chrome). Linux không có backend; Firefox và Safari chưa có TextDetector. Tab hậu xử lý Zig chạy được ở mọi trình duyệt.',
+      'Từ WebAssembly không gọi được OCR của hệ điều hành; Chromium cung cấp nó qua TextDetector trên macOS, Windows, ChromeOS và Android, sau cờ chrome://flags/#enable-experimental-web-platform-features. Ở mọi nơi khác, Tesseract 5 biên dịch ra WebAssembly chạy trong Web Worker: ảnh không rời khỏi trang, chỉ tải model ngôn ngữ (một lần).',
     zigIntro:
       'TextDetector trả về các khung theo pixel, không theo thứ tự nào. Code Zig (biên dịch ra wasm) xếp chúng thành hàng, chuẩn hoá khung theo kích thước ảnh và ghép văn bản. Sửa dữ liệu bên dưới và xem kết quả cập nhật ngay.',
     detections: 'Đầu vào: kích thước ảnh và detection',
@@ -111,6 +125,9 @@ type Detection = { rawValue: string; boundingBox: Box }
 
 const addon = shallowRef<any>(null)
 const createRecognizer = shallowRef<any>(null)
+const tesseract = shallowRef<any>(null)
+const useEngine = ref<'tesseract' | 'system'>('tesseract')
+const progress = ref('')
 const wasm = reactive({ state: 'loading' as 'loading' | 'loaded' | 'failed', ms: 0, kb: 0, exports: [] as string[], error: '' })
 const engineState = ref<'probing' | 'ready' | 'missing' | 'notImplemented'>('probing')
 
@@ -130,12 +147,22 @@ async function probeEngine() {
 onMounted(async () => {
   const start = performance.now()
   try {
-    const [{ load }, glue] = await Promise.all([
+    const [{ load }, glue, tess, { default: wasmUrl }] = await Promise.all([
       import('../wasm/system-ocr.wasm32-wasi.browser-load.mjs'),
       import('../wasm/browser-ocr.mjs'),
+      import('../wasm/tesseract-browser.mjs'),
+      import('../wasm/system-ocr.wasm32-wasi.wasm?url'),
     ])
-    addon.value = await load()
+    // (One .wasm for the page and the worker: fetched once.)
+    addon.value = await load({ wasm: wasmUrl })
     createRecognizer.value = glue.createRecognizer
+    tesseract.value = tess.createTesseractRecognizer({
+      wasm: new URL(wasmUrl, location.href).href,
+      onProgress: ({ model, loaded, total }: { model: string; loaded: number; total: number }) => {
+        const amount = total ? `${Math.round((loaded / total) * 100)}%` : `${(loaded / 1e6).toFixed(1)} MB`
+        progress.value = `${t.value.downloading.replace('{model}', model)} · ${amount}`
+      },
+    })
     wasm.ms = performance.now() - start
     const entry = performance.getEntriesByType('resource').find((e) => e.name.endsWith('.wasm')) as PerformanceResourceTiming | undefined
     wasm.kb = entry ? (entry.decodedBodySize || entry.encodedBodySize) / 1024 : 0
@@ -147,6 +174,7 @@ onMounted(async () => {
     wasm.error = String(err?.message ?? err)
   }
   engineState.value = await probeEngine()
+  useEngine.value = engineState.value === 'ready' ? 'system' : 'tesseract'
   window.addEventListener('paste', onPaste)
 })
 
@@ -168,6 +196,7 @@ const base = import.meta.env.BASE_URL
 const samples = [
   { name: 'line-layout.png', url: `${base}samples/line-layout.png` },
   { name: 'sample.png', url: `${base}samples/sample.png` },
+  { name: 'scan-vi.png', url: `${base}samples/scan-vi.png`, langs: 'vi-VN' },
 ]
 
 async function setImage(blob: Blob, name: string) {
@@ -177,10 +206,13 @@ async function setImage(blob: Blob, name: string) {
   bitmap.close()
   ocr.value = null
   ocrError.value = ''
-  if (engineState.value === 'ready') recognizeImage()
+  if (canRecognize.value) recognizeImage()
 }
 
-async function loadSample(sample: { name: string; url: string }) {
+const canRecognize = computed(() => wasm.state === 'loaded' && (useEngine.value === 'tesseract' || engineState.value === 'ready'))
+
+async function loadSample(sample: { name: string; url: string; langs?: string }) {
+  if (sample.langs) langs.value = sample.langs
   setImage(await (await fetch(sample.url)).blob(), sample.name)
 }
 
@@ -204,6 +236,7 @@ function onPaste(event: ClipboardEvent) {
 
 onBeforeUnmount(() => {
   window.removeEventListener('paste', onPaste)
+  tesseract.value?.terminate()
   if (image.value) URL.revokeObjectURL(image.value.url)
 })
 
@@ -220,6 +253,7 @@ async function recognizeImage() {
   running.value = true
   ocrError.value = ''
   ocr.value = null
+  if (useEngine.value === 'tesseract') return recognizeWithTesseract()
   const native = new (globalThis as any).TextDetector()
   let raw: Detection[] = []
   let detectEnd = 0
@@ -251,6 +285,24 @@ async function recognizeImage() {
   }
 }
 
+async function recognizeWithTesseract() {
+  const start = performance.now()
+  try {
+    const languages = langs.value.split(',').map((s) => s.trim()).filter(Boolean)
+    const result: Result = await tesseract.value.recognize(image.value!.blob, accuracy.value, languages)
+    timing.total = performance.now() - start
+    timing.detect = timing.total
+    timing.zig = 0
+    ocr.value = result
+    lastDetections.value = null
+  } catch (err: any) {
+    ocrError.value = `${err?.code ?? err?.name ?? t.value.error}: ${err?.message ?? err}`
+  } finally {
+    progress.value = ''
+    running.value = false
+  }
+}
+
 async function copyText() {
   if (!ocr.value) return
   await navigator.clipboard.writeText(ocr.value.text)
@@ -264,6 +316,8 @@ const nodeSnippet = computed(() => {
   const name = image.value?.name ?? 'image.png'
   return `import { recognize, OcrAccuracy } from 'system-ocr'
 
+// Node.js: the system OCR, or Tesseract where it lacks a language.
+// In browsers the same call runs this playground's engines.
 const { text, lines } = await recognize(
   './${name}',
   ${acc},
@@ -363,8 +417,13 @@ const viewBox = computed(() => {
       </div>
       <div class="pg-chip" :class="engineState === 'ready' ? 'loaded' : engineState === 'probing' ? 'loading' : 'warn'">
         <span class="dot" />
-        <span class="label">{{ t.engine }}</span>
+        <span class="label">TextDetector</span>
         <span class="value">{{ t[engineState] }}</span>
+      </div>
+      <div class="pg-chip" :class="wasm.state" v-if="wasm.state === 'loaded' && addon?.tesseractVersion?.()">
+        <span class="dot" />
+        <span class="label">{{ t.engine }}</span>
+        <span class="value">{{ t.tesseractReady.replace('{v}', addon.tesseractVersion()) }}</span>
       </div>
       <div class="pg-exports" v-if="wasm.exports.length">
         <code v-for="name in wasm.exports" :key="name">{{ name }}</code>
@@ -378,7 +437,7 @@ const viewBox = computed(() => {
 
     <!-- Tab 1 -->
     <section v-show="tab === 'ocr'" class="pg-panel">
-      <div v-if="engineState === 'missing' || engineState === 'notImplemented'" class="pg-callout">
+      <div v-if="(engineState === 'missing' || engineState === 'notImplemented') && useEngine === 'tesseract'" class="pg-callout">
         <strong>{{ t.noEngineTitle }}</strong>
         <p>{{ t.noEngineBody }}</p>
       </div>
@@ -393,7 +452,7 @@ const viewBox = computed(() => {
             @drop.prevent="onDrop"
           >
             <template v-if="image">
-              <div class="pg-stage" :style="{ aspectRatio: `${image.width} / ${image.height}` }">
+              <div class="pg-stage" :style="{ aspectRatio: `${image.width} / ${image.height}`, maxWidth: `${(480 * image.width) / image.height}px` }">
                 <img :src="image.url" :alt="image.name" />
                 <svg v-if="ocr" viewBox="0 0 1 1" preserveAspectRatio="none" class="pg-overlay">
                   <rect
@@ -418,11 +477,18 @@ const viewBox = computed(() => {
 
           <div class="pg-row">
             <span class="pg-muted">{{ t.samples }}:</span>
-            <button v-for="s in samples" :key="s.name" class="pg-btn ghost" @click="loadSample(s)">{{ s.name }}</button>
+            <button v-for="s in samples" :key="s.name" class="pg-btn ghost" :data-sample="s.name" @click="loadSample(s)">{{ s.name }}</button>
           </div>
 
           <div class="pg-options">
             <label>
+              <span>{{ t.use }}</span>
+              <select v-model="useEngine" data-testid="engine">
+                <option value="tesseract">{{ t.tesseract }}</option>
+                <option value="system" :disabled="engineState !== 'ready'">{{ t.textDetector }}</option>
+              </select>
+            </label>
+            <label v-if="useEngine === 'system'">
               <span>{{ t.accuracy }}</span>
               <select v-model.number="accuracy">
                 <option :value="1">Accurate</option>
@@ -438,11 +504,12 @@ const viewBox = computed(() => {
 
           <button
             class="pg-btn primary"
-            :disabled="!image || running || wasm.state !== 'loaded' || engineState !== 'ready'"
+            :disabled="!image || running || !canRecognize"
             @click="recognizeImage"
           >
             {{ running ? t.running : t.run }}
           </button>
+          <p v-if="progress" class="pg-hint" data-testid="progress">{{ progress }}</p>
         </div>
 
         <div class="pg-col">
@@ -476,8 +543,11 @@ const viewBox = computed(() => {
 
             <div class="pg-timing">
               <span>{{ t.timing }}:</span>
-              <span>{{ t.decode }} <b>{{ timing.detect.toFixed(1) }} ms</b></span>
-              <span>{{ t.zig }} <b>{{ timing.zig.toFixed(2) }} ms</b></span>
+              <template v-if="lastDetections">
+                <span>{{ t.decode }} <b>{{ timing.detect.toFixed(1) }} ms</b></span>
+                <span>{{ t.zig }} <b>{{ timing.zig.toFixed(2) }} ms</b></span>
+              </template>
+              <span v-else>Tesseract · {{ langs }}</span>
               <span>{{ t.total }} <b>{{ timing.total.toFixed(1) }} ms</b></span>
             </div>
 
@@ -611,7 +681,8 @@ const viewBox = computed(() => {
 .pg-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .pg-drop-text { color: var(--vp-c-text-2); font-size: 14px; text-align: center; padding: 0 16px; }
 .pg-drop-text u { color: var(--vp-c-brand-1); }
-.pg-stage { position: relative; width: 100%; max-height: 480px; }
+/* (max-width keeps the height within 480px at the image's aspect ratio, so the overlay matches the picture.) */
+.pg-stage { position: relative; width: 100%; margin: 0 auto; }
 .pg-stage img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 6px; background: #fff; }
 .pg-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 .pg-overlay rect { fill: rgba(214, 83, 43, 0.08); stroke: #d6532b; stroke-width: 2; pointer-events: all; }

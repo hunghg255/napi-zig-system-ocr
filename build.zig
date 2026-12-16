@@ -11,8 +11,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     // -Dtesseract=false: only the system OCR engine (Vision, Windows.Media.Ocr).
-    const want_tesseract = b.option(bool, "tesseract", "Include the Tesseract OCR engine (default: native targets)") orelse
-        (target.result.cpu.arch != .wasm32);
+    const want_tesseract = b.option(bool, "tesseract", "Include the Tesseract OCR engine (default: true)") orelse true;
 
     const options = b.addOptions();
     const tess_lib = if (want_tesseract) tesseract.build(b, .{ .target = target, .optimize = optimize }) else null;

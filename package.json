@@ -1,7 +1,7 @@
 {
   "name": "system-ocr",
   "version": "0.1.0",
-  "description": "OCR via the system provided API (Vision on macOS, Windows.Media.Ocr on Windows) or Tesseract built in (Linux, Vietnamese and 100+ languages), written in Zig with napi-zig; WebAssembly build for browsers",
+  "description": "OCR via the system provided API (Vision on macOS, Windows.Media.Ocr on Windows) or Tesseract built in (Linux, Vietnamese and 100+ languages), written in Zig with napi-zig; WebAssembly build for browsers, Tesseract included",
   "main": "index.js",
   "types": "index.d.ts",
   "browser": "browser.mjs",
@@ -32,6 +32,11 @@
       "types": "./browser-ocr.d.mts",
       "default": "./browser-ocr.mjs"
     },
+    "./tesseract-browser": {
+      "types": "./tesseract-browser.d.mts",
+      "default": "./tesseract-browser.mjs"
+    },
+    "./tesseract-worker.mjs": "./tesseract-worker.mjs",
     "./searchable-pdf": {
       "types": "./searchable-pdf.d.mts",
       "default": "./searchable-pdf.mjs"
@@ -62,6 +67,9 @@
     "browser.d.mts",
     "browser-ocr.mjs",
     "browser-ocr.d.mts",
+    "tesseract-browser.mjs",
+    "tesseract-browser.d.mts",
+    "tesseract-worker.mjs",
     "wasm",
     "searchable-pdf.mjs",
     "searchable-pdf.d.mts",

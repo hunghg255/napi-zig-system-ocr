@@ -27,14 +27,28 @@ pub fn build(b: *std.Build, options: Options) ?*std.Build.Step.Compile {
     // optimized OCR engine.
     const optimize: std.builtin.OptimizeMode = if (options.optimize == .debug) .fast else options.optimize;
 
+    const is_wasm = t.cpu.arch.isWasm();
     const module = b.createModule(.{
         .target = target,
         .optimize = optimize,
         .link_libc = true,
         .link_libcpp = true,
-        .pic = true,
+        .pic = if (is_wasm) null else true,
+        // The addon's single-threaded wasm32-wasi build (no wasi-threads).
+        .single_threaded = if (is_wasm) true else null,
     });
     const lib = b.addLibrary(.{ .name = "tesseract", .linkage = .static, .root_module = module });
+    if (is_wasm) {
+        // libc++ for wasm32-wasi has no threads and no filesystem: small
+        // stand-ins for what Tesseract uses (third_party/wasm/include), and
+        // wasi-libc's emulations of clock() / signal().
+        module.addIncludePath(b.path("third_party/wasm/include"));
+        module.addCMacro("_WASI_EMULATED_PROCESS_CLOCKS", "1");
+        module.addCMacro("_WASI_EMULATED_SIGNAL", "1");
+        module.linkSystemLibrary("wasi-emulated-process-clocks", .{});
+        module.linkSystemLibrary("wasi-emulated-signal", .{});
+        module.addCSourceFile(.{ .file = b.path("third_party/wasm/cxa_stubs.c") });
+    }
 
     // --- Leptonica -------------------------------------------------------
     const endianness = b.addConfigHeader(.{
@@ -51,9 +65,15 @@ pub fn build(b: *std.Build, options: Options) ?*std.Build.Step.Compile {
         .files = leptonica_sources,
         .flags = &.{
             "-std=gnu99",
-            "-DHAVE_LIBJPEG=0",  "-DHAVE_LIBTIFF=0",     "-DHAVE_LIBPNG=0",
-            "-DHAVE_LIBZ=0",     "-DHAVE_LIBGIF=0",      "-DHAVE_LIBUNGIF=0",
-            "-DHAVE_LIBWEBP=0",  "-DHAVE_LIBWEBP_ANIM=0", "-DHAVE_LIBJP2K=0",
+            "-DHAVE_LIBJPEG=0",
+            "-DHAVE_LIBTIFF=0",
+            "-DHAVE_LIBPNG=0",
+            "-DHAVE_LIBZ=0",
+            "-DHAVE_LIBGIF=0",
+            "-DHAVE_LIBUNGIF=0",
+            "-DHAVE_LIBWEBP=0",
+            "-DHAVE_LIBWEBP_ANIM=0",
+            "-DHAVE_LIBJP2K=0",
             "-Wno-everything",
         },
     });
@@ -102,7 +122,7 @@ pub fn build(b: *std.Build, options: Options) ?*std.Build.Step.Compile {
     for (simd) |group| {
         var query = target.query;
         if (t.cpu.arch == .x86_64) {
-            for (group.features) |f| query.cpu_features_add.addFeature(@intFromEnum(f));
+            for (group.features) |f| query.cpu_features_add.addFeature(@backingInt(f));
         }
         const simd_module = b.createModule(.{
             .target = b.resolveTargetQuery(query),
@@ -116,6 +136,7 @@ pub fn build(b: *std.Build, options: Options) ?*std.Build.Step.Compile {
         for (tesseract_include_dirs) |dir| simd_module.addIncludePath(tess.path(dir));
         simd_module.addIncludePath(lept.path("src"));
         simd_module.addConfigHeader(endianness);
+        if (is_wasm) simd_module.addIncludePath(b.path("third_party/wasm/include"));
         simd_module.addCSourceFiles(.{ .root = tess.path(""), .files = group.files, .flags = flags.items });
         const simd_lib = b.addLibrary(.{
             .name = b.fmt("tesseract-{s}", .{group.name}),
@@ -134,6 +155,9 @@ pub fn build(b: *std.Build, options: Options) ?*std.Build.Step.Compile {
         .flags = flags.items,
     });
 
+    // Init from models held in memory (src/tesseract.zig: loadModel).
+    module.addCSourceFile(.{ .file = b.path("third_party/tess_memory.cpp"), .flags = flags.items });
+
     // --- stb_image -------------------------------------------------------
     module.addIncludePath(b.path("third_party/stb"));
     module.addCSourceFile(.{ .file = b.path("third_party/stb/stb_image.c"), .flags = &.{"-Wno-everything"} });
@@ -149,8 +173,8 @@ const Simd = struct {
 };
 
 const tesseract_include_dirs = [_][]const u8{
-    "src/api",      "src/arch",  "src/ccmain", "src/ccstruct", "src/ccutil",
-    "src/classify", "src/cutil", "src/dict",   "src/lstm",     "src/textord",
+    "src/api",      "src/arch",    "src/ccmain", "src/ccstruct", "src/ccutil",
+    "src/classify", "src/cutil",   "src/dict",   "src/lstm",     "src/textord",
     "src/viewer",   "src/wordrec",
 };
 

@@ -75,7 +75,42 @@ Vẽ khung lên ảnh `width × height` pixel:
 
 ### `engine(): string`
 
-`'vision'`, `'windows.media.ocr'` hoặc `'none'`.
+`'vision'`, `'windows.media.ocr'`, hoặc `'tesseract'` nếu không có engine hệ
+thống (Linux).
+
+### `tesseractVersion(): string | null`
+
+`'5.5.5'`, hoặc `null` với bản build không có Tesseract (`-Dtesseract=false`).
+
+### `tesseractLanguages(tessdata?: string | null): string[]`
+
+Các model Tesseract tìm thấy, ví dụ `['eng', 'vie']`. Trên WebAssembly là các
+model đã nạp bằng `tesseractLoadModel`.
+
+### `tesseractModelName(tag: string): string`
+
+`'vi-VN'` → `'vie'`, `'zh-Hant'` → `'chi_tra'`.
+
+### `tesseractLoadModel(name: string, bytes: Uint8Array): void`
+
+Nạp model từ bytes (`vie.traineddata` → `'vie'`). Model nạp kiểu này được ưu
+tiên hơn các thư mục tessdata. Trên WebAssembly đây là cách duy nhất để có
+model.
+
+### `tesseractLoadedModels(): string[]`
+
+Các model đã nạp bằng `tesseractLoadModel`.
+
+### `tesseractRecognizeSync(image: Uint8Array, preferredLangs?, tessdata?): OcrResult`
+
+Chạy Tesseract trên thread đang gọi, với ảnh đã mã hoá. Trên Node.js nên dùng
+`recognize`. Trên trình duyệt hãy gọi từ worker, như
+[`tesseract-browser.mjs`](./tesseract#tren-trinh-duyet-webassembly) làm.
+
+### `tesseractRecognizePixelsSync(pixels, width, height, preferredLangs?, tessdata?): OcrResult`
+
+Giống hàm trên, nhưng nhận pixel RGBA (`ImageData.data`). Pixel trong suốt
+được coi là màu trắng.
 
 ### `fromTextDetections(detections, imageWidth, imageHeight): OcrResult`
 
@@ -102,4 +137,6 @@ không hữu hạn.
 ## Export cho trình duyệt
 
 Xem [Trình duyệt & WebAssembly](./browser): `recognize`, `isSupported`,
-`createRecognizer`.
+`createRecognizer`. Tesseract trong Web Worker:
+[`createTesseractRecognizer`](./tesseract#tren-trinh-duyet-webassembly)
+(`system-ocr/tesseract-browser`).

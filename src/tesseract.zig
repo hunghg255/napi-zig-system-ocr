@@ -50,6 +50,10 @@ extern fn TessVersion() [*:0]const u8;
 extern fn setMsgSeverity(newsev: c_int) c_int;
 const L_SEVERITY_NONE: c_int = 6;
 
+// third_party/tess_memory.cpp: Init with a FileReader serving the models
+// registered with `loadModel`.
+extern fn sysocr_tess_init_memory(api: *TessBaseAPI, languages: [*:0]const u8) c_int;
+
 // stb_image (third_party/stb)
 extern fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels: *c_int, desired: c_int) ?[*]u8;
 extern fn stbi_image_free(data: ?*anyopaque) void;
@@ -177,6 +181,84 @@ fn io() std.Io {
     return std.Io.Threaded.global_single_threaded.io();
 }
 
+// --- models held in memory -------------------------------------------------
+
+/// Models handed over as bytes (`tesseractLoadModel`): the only source in
+/// browsers, and an alternative to files natively.
+const MemoryModels = struct {
+    map: std.StringHashMapUnmanaged([]u8) = .empty,
+    locked: std.atomic.Value(bool) = .init(false),
+
+    fn lock(self: *MemoryModels) void {
+        while (self.locked.cmpxchgWeak(false, true, .acquire, .monotonic) != null) std.atomic.spinLoopHint();
+    }
+
+    fn unlock(self: *MemoryModels) void {
+        self.locked.store(false, .release);
+    }
+
+    fn hasAll(self: *MemoryModels, languages: []const u8) bool {
+        self.lock();
+        defer self.unlock();
+        var it = std.mem.splitScalar(u8, languages, '+');
+        while (it.next()) |name| if (!self.map.contains(name)) return false;
+        return true;
+    }
+};
+
+var memory_models: MemoryModels = .{};
+
+/// Registers (or replaces) a model, e.g. `vie` with the bytes of
+/// vie.traineddata. Engines built with an older copy are dropped.
+pub fn loadModel(name: []const u8, bytes: []const u8) !void {
+    if (name.len == 0 or name.len > 64) return error.InvalidModelName;
+    for (name) |c| if (!(std.ascii.isAlphanumeric(c) or c == '_' or c == '-')) return error.InvalidModelName;
+    const gpa = napi.allocator;
+    const owned_name = try gpa.dupe(u8, name);
+    errdefer gpa.free(owned_name);
+    const owned = try gpa.dupe(u8, bytes);
+    errdefer gpa.free(owned);
+    memory_models.lock();
+    defer memory_models.unlock();
+    const entry = try memory_models.map.getOrPut(gpa, owned_name);
+    if (entry.found_existing) {
+        gpa.free(owned_name);
+        gpa.free(entry.value_ptr.*);
+    }
+    entry.value_ptr.* = owned;
+    engines.dropMemoryEngines();
+}
+
+/// The names of the models loaded in memory, sorted.
+pub fn loadedModels(arena: std.mem.Allocator) ![]const []const u8 {
+    memory_models.lock();
+    defer memory_models.unlock();
+    const names = try arena.alloc([]const u8, memory_models.map.count());
+    var it = memory_models.map.keyIterator();
+    var i: usize = 0;
+    while (it.next()) |key| : (i += 1) names[i] = try arena.dupe(u8, key.*);
+    std.mem.sort([]const u8, names, {}, struct {
+        fn less(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.lessThan(u8, a, b);
+        }
+    }.less);
+    return names;
+}
+
+/// Called by Tesseract (through tess_memory.cpp) for `<dir>/<name>.traineddata`.
+/// The bytes stay valid until the model is replaced, which drops every
+/// engine using it first.
+export fn sysocr_model_bytes(path: [*:0]const u8, len: *usize) ?[*]const u8 {
+    const full = std.mem.span(path);
+    const base = full[if (std.mem.lastIndexOfAny(u8, full, "/\\")) |i| i + 1 else 0..];
+    const name = if (std.mem.endsWith(u8, base, ".traineddata")) base[0 .. base.len - ".traineddata".len] else base;
+    memory_models.lock();
+    defer memory_models.unlock();
+    const bytes = memory_models.map.get(name) orelse return null;
+    len.* = bytes.len;
+    return bytes.ptr;
+}
+
 // --- engines, kept for reuse ----------------------------------------------
 
 /// Loading a model takes a fraction of a second, so initialized engines are
@@ -211,6 +293,21 @@ const Pool = struct {
         return null;
     }
 
+    /// Engines loaded from memory, after a model was replaced.
+    fn dropMemoryEngines(pool: *Pool) void {
+        pool.lock();
+        defer pool.unlock();
+        var i: usize = 0;
+        while (i < pool.idle.items.len) {
+            const entry = pool.idle.items[i];
+            if (std.mem.startsWith(u8, entry.key, "\x00memory\x00")) {
+                _ = pool.idle.orderedRemove(i);
+                napi.allocator.free(entry.key);
+                TessBaseAPIDelete(entry.api);
+            } else i += 1;
+        }
+    }
+
     fn give(pool: *Pool, key: []const u8, api: *TessBaseAPI) void {
         pool.lock();
         defer pool.unlock();
@@ -232,15 +329,22 @@ const Pool = struct {
 
 var engines: Pool = .{};
 
-fn createEngine(dir: [:0]const u8, languages: [:0]const u8, diag: *types.Diagnostic, arena: std.mem.Allocator) !*TessBaseAPI {
+fn createEngine(models: Models, languages: [:0]const u8, diag: *types.Diagnostic, arena: std.mem.Allocator) !*TessBaseAPI {
     _ = setMsgSeverity(L_SEVERITY_NONE);
     const api = TessBaseAPICreate() orelse return error.OutOfMemory;
     errdefer TessBaseAPIDelete(api);
     // Tesseract's own diagnostics ("Estimating resolution as ...") would go
     // to stderr.
     _ = TessBaseAPISetVariable(api, "debug_file", if (builtin.os.tag == .windows) "NUL" else "/dev/null");
-    if (TessBaseAPIInit2(api, dir, languages, OEM_LSTM_ONLY) != 0) {
-        diag.set(arena, "Tesseract could not load the models '{s}' from {s}", .{ languages, dir });
+    const status = switch (models) {
+        .dir => |dir| TessBaseAPIInit2(api, dir, languages, OEM_LSTM_ONLY),
+        .memory => sysocr_tess_init_memory(api, languages),
+    };
+    if (status != 0) {
+        switch (models) {
+            .dir => |dir| diag.set(arena, "Tesseract could not load the models '{s}' from {s}", .{ languages, dir }),
+            .memory => diag.set(arena, "Tesseract could not load the models '{s}' (are they .traineddata files?)", .{languages}),
+        }
         return error.LanguageNotAvailable;
     }
     _ = TessBaseAPISetVariable(api, "debug_file", if (builtin.os.tag == .windows) "NUL" else "/dev/null");
@@ -292,41 +396,97 @@ fn decode(arena: std.mem.Allocator, image: types.Image, diag: *types.Diagnostic)
 
 pub fn performOcr(arena: std.mem.Allocator, token: napi.CancelToken, request: types.Request, options: Options, diag: *types.Diagnostic) !types.OcrResult {
     if (token.isCancelled()) return error.Cancelled;
-
     const languages = try languageString(arena, request.preferred_langs);
-    const dir = try findModels(arena, options.tessdata, languages) orelse {
-        diag.set(arena, "Tesseract language data '{s}' not found: run `npx system-ocr-tessdata {s}` to download it, or pass the directory with {s}.traineddata as `tessdata`", .{ languages, languages, languages });
-        return error.LanguageNotAvailable;
-    };
-    const dir_z = try arena.dupeSentinel(u8, dir, 0);
+    const models = try locateModels(arena, options.tessdata, languages, diag);
 
     const gray = try decode(arena, request.image, diag);
     defer gray.deinit();
     if (token.isCancelled()) return error.Cancelled;
+    return recognizeGray(arena, token, models, languages, gray.pixels[0 .. gray.width * gray.height], gray.width, gray.height, diag);
+}
 
-    const key = try std.fmt.allocPrint(arena, "{s}\x00{s}", .{ dir, languages });
-    const api = engines.take(key) orelse try createEngine(dir_z, languages, diag, arena);
+/// Synchronous recognition of encoded bytes or RGBA pixels (the WebAssembly
+/// build has no worker threads: browsers call it from a Web Worker).
+pub fn recognizeSync(arena: std.mem.Allocator, input: SyncInput, preferred_langs: []const [:0]const u8, options: Options, diag: *types.Diagnostic) !types.OcrResult {
+    const languages = try languageString(arena, preferred_langs);
+    const models = try locateModels(arena, options.tessdata, languages, diag);
+    switch (input) {
+        .encoded => |bytes| {
+            const gray = try decode(arena, .{ .bytes = bytes }, diag);
+            defer gray.deinit();
+            return recognizeGray(arena, null, models, languages, gray.pixels[0 .. gray.width * gray.height], gray.width, gray.height, diag);
+        },
+        .rgba => |image| {
+            if (image.width == 0 or image.height == 0 or image.pixels.len != image.width * image.height * 4) {
+                diag.set(arena, "pixels must hold width * height * 4 bytes (RGBA)", .{});
+                return error.InvalidImage;
+            }
+            const gray = try arena.alloc(u8, image.width * image.height);
+            rgbaToGray(image.pixels, gray);
+            return recognizeGray(arena, null, models, languages, gray, image.width, image.height, diag);
+        },
+    }
+}
+
+pub const SyncInput = types.SyncInput;
+
+/// Luma, composited over white (transparent canvas pixels are paper).
+fn rgbaToGray(rgba: []const u8, gray: []u8) void {
+    for (gray, 0..) |*g, i| {
+        const px = rgba[i * 4 ..][0..4];
+        const y: u32 = (@as(u32, px[0]) * 299 + @as(u32, px[1]) * 587 + @as(u32, px[2]) * 114) / 1000;
+        const a: u32 = px[3];
+        g.* = @intCast((y * a + 255 * (255 - a)) / 255);
+    }
+}
+
+/// Where the models come from: those loaded in memory (`loadModel`) when
+/// they are all there, else a directory on the search path.
+const Models = union(enum) { memory, dir: [:0]const u8 };
+
+fn locateModels(arena: std.mem.Allocator, explicit: ?[]const u8, languages: []const u8, diag: *types.Diagnostic) !Models {
+    if (memory_models.hasAll(languages)) return .memory;
+    if (comptime builtin.cpu.arch.isWasm()) {
+        diag.set(arena, "Tesseract model '{s}' not loaded: call tesseractLoadModel(name, bytes) first (models: github.com/tesseract-ocr/tessdata_fast)", .{languages});
+        return error.LanguageNotAvailable;
+    }
+    const dir = try findModels(arena, explicit, languages) orelse {
+        diag.set(arena, "Tesseract language data '{s}' not found: run `npx system-ocr-tessdata {s}` to download it, or pass the directory with {s}.traineddata as `tessdata`", .{ languages, languages, languages });
+        return error.LanguageNotAvailable;
+    };
+    return .{ .dir = try arena.dupeSentinel(u8, dir, 0) };
+}
+
+fn recognizeGray(arena: std.mem.Allocator, token: ?napi.CancelToken, models: Models, languages: [:0]const u8, gray: []const u8, width: usize, height: usize, diag: *types.Diagnostic) !types.OcrResult {
+    if (width > std.math.maxInt(c_int) or height > std.math.maxInt(c_int)) return error.ImageTooLarge;
+    const key = switch (models) {
+        .memory => try std.fmt.allocPrint(arena, "\x00memory\x00{s}", .{languages}),
+        .dir => |dir| try std.fmt.allocPrint(arena, "{s}\x00{s}", .{ dir, languages }),
+    };
+    const api = engines.take(key) orelse try createEngine(models, languages, diag, arena);
     var reuse = false;
     defer if (reuse) engines.give(key, api) else TessBaseAPIDelete(api);
 
-    TessBaseAPISetImage(api, gray.pixels, @intCast(gray.width), @intCast(gray.height), 1, @intCast(gray.width));
+    TessBaseAPISetImage(api, gray.ptr, @intCast(width), @intCast(height), 1, @intCast(width));
     const monitor = TessMonitorCreate() orelse return error.OutOfMemory;
     defer TessMonitorDelete(monitor);
     var token_copy = token;
-    TessMonitorSetCancelFunc(monitor, cancelled);
-    TessMonitorSetCancelThis(monitor, @ptrCast(&token_copy));
+    if (token_copy != null) {
+        TessMonitorSetCancelFunc(monitor, cancelled);
+        TessMonitorSetCancelThis(monitor, @ptrCast(&token_copy.?));
+    }
     const status = TessBaseAPIRecognize(api, monitor);
-    if (token.isCancelled()) {
+    if (token) |t| if (t.isCancelled()) {
         TessBaseAPIClear(api);
         reuse = true;
         return error.Cancelled;
-    }
+    };
     if (status != 0) {
         diag.set(arena, "Tesseract could not recognize the image", .{});
         return error.CouldNotRecognizeFile;
     }
 
-    const result = try collect(arena, api, gray.width, gray.height);
+    const result = collect(arena, api, width, height);
     TessBaseAPIClear(api);
     reuse = true;
     return result;

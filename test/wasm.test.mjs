@@ -46,3 +46,42 @@ test('createRecognizer with a custom detector', { skip }, async () => {
   const result = await recognize(bitmap)
   assert.equal(result.text, 'TOP\nBOTTOM')
 })
+
+// Tesseract compiled to WebAssembly: the models come as bytes. Needs the vie
+// and eng models in SYSTEM_OCR_TESSDATA (CI downloads them).
+const tessdata = process.env.SYSTEM_OCR_TESSDATA
+const noModels =
+  skip || ((!tessdata || !['vie', 'eng'].every((m) => existsSync(`${tessdata}/${m}.traineddata`))) && 'set SYSTEM_OCR_TESSDATA to a directory with vie and eng models')
+
+test('wasm32-wasi: Tesseract without models says how to load them', { skip }, () => {
+  const addon = require(file('system-ocr.wasm32-wasi.cjs'))
+  assert.equal(addon.tesseractVersion(), '5.5.5')
+  assert.throws(() => addon.tesseractRecognizeSync(readFileSync(file('test/fixtures/line-layout.png')), ['qqq']), {
+    code: 'LanguageNotAvailable',
+    message: /tesseractLoadModel/,
+  })
+  assert.throws(() => addon.tesseractLoadModel('../vie', new Uint8Array(1)), TypeError)
+})
+
+test('wasm32-wasi: Tesseract reads Vietnamese from models in memory', { skip: noModels, timeout: 120_000 }, () => {
+  const addon = require(file('system-ocr.wasm32-wasi.cjs'))
+  for (const name of ['vie', 'eng']) addon.tesseractLoadModel(name, readFileSync(`${tessdata}/${name}.traineddata`))
+  assert.deepEqual(addon.tesseractLanguages(), ['eng', 'vie'])
+  assert.deepEqual(addon.tesseractLoadedModels(), ['eng', 'vie'])
+
+  const lines = addon.tesseractRecognizeSync(readFileSync(file('test/fixtures/line-layout.png')), ['en-US'])
+  assert.equal(lines.text, 'TOP\nBOTTOM')
+
+  const result = addon.tesseractRecognizeSync(readFileSync(file('test/fixtures/scan-vi.png')), ['vi-VN'])
+  const expected = JSON.parse(readFileSync(file('test/fixtures/scan-vi.lines.json'), 'utf8'))
+  assert.equal(result.lines.length, expected.length, result.text)
+  assert.match(result.text, /Họ và tên: Nguyễn Văn Mẫu/)
+
+  // RGBA pixels (an ImageData's data): checked, and blank paper has no text.
+  const width = 64
+  const height = 32
+  assert.throws(() => addon.tesseractRecognizePixelsSync(new Uint8Array(10), width, height, ['en-US']), { code: 'InvalidImage' })
+  assert.throws(() => addon.tesseractRecognizePixelsSync(new Uint8Array(width * height * 4), width, height, ['en-US']), {
+    code: 'NoTextRecognized',
+  })
+})

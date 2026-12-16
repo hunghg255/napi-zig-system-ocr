@@ -12,7 +12,7 @@ engine có sẵn của hệ điều hành, cùng API với bản Rust, kèm bả
 | --- | --- | --- |
 | macOS 10.15+ (x64, arm64) | Vision `VNRecognizeTextRequest` | Objective-C runtime (`objc_msgSend`), `dlopen` Vision.framework lúc chạy |
 | Windows 10+ (x64, arm64) | `Windows.Media.Ocr` | WinRT ABI thô (vtable COM), `LoadLibraryW` combase/shcore/shlwapi lúc chạy |
-| Trình duyệt (wasm32-wasi) | `TextDetector` (Shape Detection API) của trình duyệt | Zig/wasm xử lý kết quả; nhận dạng do trình duyệt làm |
+| Trình duyệt (wasm32-wasi) | Tesseract 5 biên dịch ra wasm, chạy trong Web Worker; hoặc `TextDetector` của trình duyệt | Model tải một lần từ tessdata_fast; ảnh không rời trang |
 | Linux (x64, arm64) + mọi nền tảng native | **Tesseract 5.5.5** build từ mã nguồn, link tĩnh | `third_party/tesseract.zig` biên dịch Tesseract + Leptonica bằng `zig c++`, gọi qua C API |
 
 Không link framework / import library nào lúc build, nên **mọi target
@@ -123,6 +123,20 @@ import { recognize, isSupported } from 'system-ocr'   // bundler, điều kiện
 if (isSupported()) console.log((await recognize(fileInput.files[0])).text)
 ```
 
+**Tesseract trong trình duyệt.** Bản wasm có sẵn Tesseract (`.wasm` 2,3 MB),
+chạy trong Web Worker. Model tải một lần từ `tessdata_fast` rồi được lưu trong
+Cache Storage. Phiếu khám tiếng Việt mất khoảng 0,5 giây mỗi trang trong
+Chromium:
+
+```js
+import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+const ocr = createTesseractRecognizer()
+const { text, lines } = await ocr.recognize(file, null, ['vi-VN'])
+```
+
+`recognize` của `'system-ocr'` trên trình duyệt tự dùng Tesseract khi không có
+`TextDetector`. Xem [Engine Tesseract](https://hunghg255.github.io/napi-zig-system-ocr/vi/guide/tesseract#tren-trinh-duyet-webassembly).
+
 Demo: `npm run build:wasm && npm run demo` rồi mở
 <http://localhost:5173/demo/> (chọn ảnh, vẽ bbox lên canvas).
 
@@ -135,6 +149,7 @@ Demo: `npm run build:wasm && npm run demo` rồi mở
 | Node.js trên Linux: binding, enum số, lỗi, `AbortSignal`, fallback wasm | ✅ |
 | wasm32-wasi trong Node.js và qua loader trình duyệt | ✅ |
 | Chromium headless: tải wasm, `createImageBitmap`, detector, Zig hậu xử lý, vẽ bbox | ✅ (detector giả lập — Linux không có backend) |
+| Chromium headless: Tesseract wasm trong Web Worker đọc phiếu khám tiếng Việt, abort | ✅ |
 | Chromium + cờ trên Linux → lỗi `TextDetectorUnavailable` rõ ràng | ✅ |
 | OCR thật trên macOS arm64 (Vision, Accurate + Fast) và Windows x64 (Windows.Media.Ocr), Node 22 & 24 | ✅ GitHub Actions (`macos-latest`, `windows-latest`) |
 | Tesseract: build chéo đủ 6 target native từ Linux; OCR tiếng Việt trên Linux | ✅ |
@@ -155,9 +170,11 @@ src/windows.zig     Windows.Media.Ocr qua WinRT COM
 src/browser.zig     TextDetector -> OcrResult (+ test), dùng cả ở wasm lẫn native
 src/tesseract.zig   engine Tesseract: tìm model, giải mã ảnh (stb_image), pool engine, AbortSignal
 src/tesseract_languages.zig  BCP 47 -> tên model Tesseract (+ test)
-third_party/        tesseract.zig (build Tesseract + Leptonica), stb_image
+third_party/        tesseract.zig (build Tesseract + Leptonica), stb_image,
+                    tess_memory.cpp (nạp model từ bộ nhớ), wasm/ (shim libc++ cho wasm32-wasi)
 tessdata.mjs        tải model Tesseract (bin/system-ocr-tessdata.mjs)
-browser-ocr.mjs     recognize() cho trình duyệt
+browser-ocr.mjs     recognize() cho trình duyệt (TextDetector)
+tesseract-browser.mjs, tesseract-worker.mjs  Tesseract wasm trong Web Worker
 demo/               trang demo wasm
 test/               node:test, wasm, Chromium (Playwright)
 ```
@@ -168,9 +185,11 @@ A Zig port of `@napi-rs/system-ocr` built with napi-zig: same JS API
 (`recognize`, `OcrAccuracy`, `OcrResult`), Vision on macOS through the
 Objective-C runtime, `Windows.Media.Ocr` on Windows through raw WinRT COM,
 everything loaded at run time so all targets cross-compile from Linux. The
-`wasm32-wasi` build runs in browsers; since WebAssembly cannot reach the OS
-OCR, recognition comes from the browser's `TextDetector` (experimental,
-Chromium on macOS/Windows/ChromeOS/Android) and the Zig code does the
+`wasm32-wasi` build runs in browsers. WebAssembly cannot reach the OS OCR, so
+it recognizes with Tesseract compiled to WebAssembly, run in a Web Worker
+(`system-ocr/tesseract-browser`; the models are downloaded once from
+tessdata_fast). It can also use the browser's `TextDetector` (experimental,
+Chromium on macOS/Windows/ChromeOS/Android), with the Zig code doing the
 post-processing. Native OCR on macOS/Windows is exercised by CI only.
 
 Native builds also link Tesseract 5.5.5 and Leptonica, compiled from source

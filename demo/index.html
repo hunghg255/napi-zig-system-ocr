@@ -20,6 +20,15 @@
     <div class="row">
       <input id="file" type="file" accept="image/*" />
       <button id="sample" type="button">Try the sample image</button>
+      <button id="sample-vi" type="button">Vietnamese sample</button>
+      <label>Engine
+        <select id="engine-choice">
+          <option value="auto">auto</option>
+          <option value="system">TextDetector</option>
+          <option value="tesseract">Tesseract (wasm)</option>
+        </select>
+      </label>
+      <label>Languages <input id="langs" value="en-US" size="10" /></label>
       <span id="status"></span>
     </div>
     <canvas id="canvas" width="0" height="0"></canvas>

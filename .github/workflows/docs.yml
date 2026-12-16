@@ -25,12 +25,14 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # (The wasm build compiles Tesseract and Leptonica: minutes, cached after.)
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: mlugg/setup-zig@v2
         with:
           version: ${{ env.ZIG_VERSION }}
+          cache-key: tesseract-wasm-${{ hashFiles('build.zig.zon', 'third_party/**') }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22

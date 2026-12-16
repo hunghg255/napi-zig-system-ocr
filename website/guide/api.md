@@ -93,15 +93,37 @@ there is none (Linux).
 
 ### `tesseractVersion(): string | null`
 
-`'5.5.5'`, or `null` in a build without Tesseract (`-Dtesseract=false`, wasm).
+`'5.5.5'`, or `null` in a build without Tesseract (`-Dtesseract=false`).
 
 ### `tesseractLanguages(tessdata?: string | null): string[]`
 
-The Tesseract models found on the search path, e.g. `['eng', 'vie']`.
+The Tesseract models found on the search path, e.g. `['eng', 'vie']`. On
+WebAssembly, the models given with `tesseractLoadModel`.
 
 ### `tesseractModelName(tag: string): string`
 
 `'vi-VN'` → `'vie'`, `'zh-Hant'` → `'chi_tra'`.
+
+### `tesseractLoadModel(name: string, bytes: Uint8Array): void`
+
+Gives Tesseract a model as bytes (`vie.traineddata` → `'vie'`). Models given
+this way are used before the tessdata directories. On WebAssembly this is the
+only way to provide a model.
+
+### `tesseractLoadedModels(): string[]`
+
+The models given with `tesseractLoadModel`.
+
+### `tesseractRecognizeSync(image: Uint8Array, preferredLangs?, tessdata?): OcrResult`
+
+Tesseract on the calling thread, from an encoded image. Prefer `recognize` in
+Node.js. In browsers, call it from a worker, as
+[`tesseract-browser.mjs`](./tesseract#in-the-browser-webassembly) does.
+
+### `tesseractRecognizePixelsSync(pixels, width, height, preferredLangs?, tessdata?): OcrResult`
+
+The same, from RGBA pixels (`ImageData.data`). Transparent pixels count as
+white.
 
 ### `fromTextDetections(detections, imageWidth, imageHeight): OcrResult`
 
@@ -129,4 +151,6 @@ degenerate or non-finite geometry.
 ## Browser exports
 
 See [Browser & WebAssembly](./browser): `recognize`, `isSupported`,
-`createRecognizer`.
+`createRecognizer`. Tesseract in a Web Worker:
+[`createTesseractRecognizer`](./tesseract#in-the-browser-webassembly)
+(`system-ocr/tesseract-browser`).

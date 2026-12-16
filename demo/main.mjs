@@ -3,6 +3,7 @@
 // standing in for a bundler, resolves that to the local build.
 import { load } from 'system-ocr/wasm32-wasi/load'
 import { createRecognizer } from '../browser-ocr.mjs'
+import { createTesseractRecognizer } from '../tesseract-browser.mjs'
 
 const $ = (id) => document.getElementById(id)
 const status = (text, state) => {
@@ -11,10 +12,22 @@ const status = (text, state) => {
 }
 
 const addon = await load()
-const { recognize, isSupported } = createRecognizer(addon)
-$('engine').textContent = isSupported()
-  ? 'TextDetector found: recognition by the browser (system OCR), post-processing in Zig/WebAssembly.'
-  : 'This browser has no TextDetector. In Chrome on macOS / Windows enable chrome://flags/#enable-experimental-web-platform-features.'
+const system = createRecognizer(addon)
+// `?models=<url>` serves the Tesseract models from elsewhere (the tests).
+const modelUrl = new URLSearchParams(location.search).get('models') ?? undefined
+const tesseract = createTesseractRecognizer({
+  modelUrl,
+  onProgress: ({ model, loaded, total }) => status(`downloading ${model}.traineddata ${total ? Math.round((loaded / total) * 100) + '%' : (loaded / 1e6).toFixed(1) + ' MB'}`),
+})
+$('engine').textContent = system.isSupported()
+  ? `TextDetector found: recognition by the browser (system OCR), post-processing in Zig/WebAssembly. Tesseract ${addon.tesseractVersion()} (WebAssembly, in a worker) is there too.`
+  : `This browser has no TextDetector: Tesseract ${addon.tesseractVersion()} (WebAssembly, in a worker) recognizes. Its models are downloaded once from tessdata_fast.`
+
+function recognize(image, langs) {
+  const choice = $('engine-choice').value
+  const useSystem = choice === 'system' || (choice === 'auto' && system.isSupported())
+  return useSystem ? system.recognize(image, addon.OcrAccuracy.Accurate, langs) : tesseract.recognize(image, null, langs)
+}
 
 async function run(source) {
   status('recognizing...')
@@ -26,7 +39,8 @@ async function run(source) {
   ctx.drawImage(bitmap, 0, 0)
   try {
     const t0 = performance.now()
-    const result = await recognize(bitmap, addon.OcrAccuracy.Accurate, ['en-US'])
+    const langs = $('langs').value.split(/[\s,]+/).filter(Boolean)
+    const result = await recognize(bitmap, langs)
     ctx.strokeStyle = '#e5484d'
     ctx.lineWidth = Math.max(2, bitmap.width / 400)
     for (const { boundingBox: b } of result.lines) {
@@ -48,4 +62,8 @@ $('file').addEventListener('change', (event) => {
   if (file) run(file)
 })
 $('sample').addEventListener('click', () => run(new URL('../test/fixtures/line-layout.png', import.meta.url)))
+$('sample-vi').addEventListener('click', () => {
+  $('langs').value = 'vi-VN'
+  run(new URL('../test/fixtures/scan-vi.png', import.meta.url))
+})
 document.body.dataset.ready = 'true'

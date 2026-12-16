@@ -7,8 +7,10 @@ title: Playground
 
 # Playground
 
-The real `wasm32-wasi` build of the addon, loaded through emnapi, with
-[`browser-ocr.mjs`](/guide/browser) on top. Nothing leaves your browser.
+The real `wasm32-wasi` build of the addon, loaded through emnapi:
+[Tesseract](/guide/tesseract#in-the-browser-webassembly) in a Web Worker, or
+the browser's `TextDetector` through [`browser-ocr.mjs`](/guide/browser).
+Your images never leave your browser.
 
 <Playground lang="en" />
 

@@ -66,6 +66,48 @@ hệ điều hành. Với phiếu khám giả trong `test/fixtures/scan-vi.pdf`,
 
 Cũng trang đó, Vision trên macOS đọc đúng hoàn toàn.
 
+## Trên trình duyệt (WebAssembly)
+
+Bản `wasm32-wasi` cũng có Tesseract (file `.wasm` 2,3 MB). Ở đó Tesseract
+chạy trong Web Worker, vì WebAssembly ở đây không có thread, nên trang không
+bị đơ. Ảnh không rời khỏi trang. Chỉ có model được tải về, một lần, từ
+`tessdata_fast` trên GitHub, và trình duyệt giữ chúng trong Cache Storage.
+
+```js
+import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+
+const ocr = createTesseractRecognizer({
+  // tuỳ chọn: chỗ để model ({name} -> vie, eng, ...)
+  // modelUrl: '/models/{name}.traineddata',
+  onProgress: ({ model, loaded, total }) => console.log(model, loaded, total),
+})
+const { text, lines } = await ocr.recognize(fileInput.files[0], null, ['vi-VN'])
+ocr.terminate()
+```
+
+`recognize` nhận File hoặc Blob, URL, bytes ảnh, `ImageBitmap`, `ImageData`,
+canvas hoặc `<img>`. Kết quả là cùng `OcrResult` như trên Node.js. Khi truyền
+`AbortSignal`, abort sẽ dừng worker; lần gọi sau tự tạo worker mới.
+`preload(['vi-VN'])` tải model trước. `loadModel('vie', bytes)` dùng model
+bạn đã có sẵn.
+
+`recognize` của `'system-ocr'` trên trình duyệt dùng `TextDetector` nếu trình
+duyệt có bản chạy được, nếu không thì dùng Tesseract. Muốn luôn dùng
+Tesseract thì truyền `{ engine: 'tesseract' }` làm tham số thứ năm.
+
+Các hàm nền dùng được cả khi không có worker, trên mọi bản build (chúng chặn
+thread đang gọi):
+
+| Export | Chức năng |
+| --- | --- |
+| `tesseractLoadModel(name, bytes)` | Nạp model từ bytes. Trên WebAssembly đây là cách duy nhất để có model. |
+| `tesseractRecognizeSync(bytes, langs?)` | Nhận dạng ảnh đã mã hoá (PNG, JPEG, BMP, GIF). |
+| `tesseractRecognizePixelsSync(rgba, width, height, langs?)` | Nhận dạng pixel RGBA, ví dụ `ImageData`. |
+| `tesseractLoadedModels()` | Liệt kê các model đã nạp từ bytes. |
+
+Tốc độ: khoảng 0,5 giây mỗi trang trong Chromium với phiếu khám tiếng Việt ở
+150 dpi, mọi dòng đều đúng (kể cả "Chẩn đoán"). Gần bằng bản native.
+
 ## Giới hạn
 
 - Mỗi binary native nặng thêm 4–6 MB. Muốn build không kèm Tesseract thì dùng
@@ -73,5 +115,5 @@ Cũng trang đó, Vision trên macOS đọc đúng hoàn toàn.
 - Ảnh được giải mã bằng stb_image: PNG, JPEG, BMP, GIF (không có TIFF).
 - `accuracy` không có tác dụng với Tesseract; muốn chính xác hơn thì chọn
   model `--best`.
-- Bản WebAssembly chưa có Tesseract.
+- Trên trình duyệt phải tải model (khoảng 1–4 MB mỗi ngôn ngữ với `tessdata_fast`).
 - Không nhận được chữ viết tay.

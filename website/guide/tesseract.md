@@ -68,11 +68,55 @@ engines. On the made-up Vietnamese form in `test/fixtures/scan-vi.pdf`, with
 
 On the same page, Vision on macOS reads every line exactly.
 
+## In the browser (WebAssembly)
+
+The `wasm32-wasi` build includes Tesseract too (2.3 MB `.wasm`). There it
+runs in a Web Worker, since WebAssembly has no threads here: the page stays
+responsive. The image never leaves the page. Only the models are downloaded,
+once, from `tessdata_fast` on GitHub, and the browser keeps them in the Cache
+Storage.
+
+```js
+import { createTesseractRecognizer } from 'system-ocr/tesseract-browser'
+
+const ocr = createTesseractRecognizer({
+  // optional: where the models are ({name} -> vie, eng, ...)
+  // modelUrl: '/models/{name}.traineddata',
+  onProgress: ({ model, loaded, total }) => console.log(model, loaded, total),
+})
+const { text, lines } = await ocr.recognize(fileInput.files[0], null, ['vi-VN'])
+ocr.terminate()
+```
+
+`recognize` takes a File or Blob, a URL, encoded bytes, an `ImageBitmap`,
+`ImageData`, a canvas or an `<img>`. It returns the same `OcrResult` as in
+Node.js. With an `AbortSignal`, an abort ends the worker; the next call starts
+a new one. `preload(['vi-VN'])` downloads the models ahead of time.
+`loadModel('vie', bytes)` gives one you already have.
+
+`recognize` from `'system-ocr'` in a browser uses `TextDetector` when the
+browser has a working one, and Tesseract otherwise. Pass
+`{ engine: 'tesseract' }` as the fifth argument to always use Tesseract.
+
+The same building blocks work without a worker, on any build (they block the
+calling thread):
+
+| Export | What it does |
+| --- | --- |
+| `tesseractLoadModel(name, bytes)` | Gives a model as bytes. On WebAssembly this is the only way to provide one. |
+| `tesseractRecognizeSync(bytes, langs?)` | Recognizes an encoded image (PNG, JPEG, BMP, GIF). |
+| `tesseractRecognizePixelsSync(rgba, width, height, langs?)` | Recognizes RGBA pixels, such as an `ImageData`. |
+| `tesseractLoadedModels()` | Lists the models given as bytes. |
+
+Speed: about 0.5 s per page in Chromium for the Vietnamese form at 150 dpi,
+with every line read correctly ("Chẩn đoán" included). That is close to the
+native build.
+
 ## Limits
 
 - Each native binary grows by 4–6 MB. Build without Tesseract with
   `zig build -Dtesseract=false`.
 - Images are decoded with stb_image: PNG, JPEG, BMP, GIF (no TIFF).
 - `accuracy` does not apply. Pick the model instead (`--best`).
-- No Tesseract in the WebAssembly build yet.
+- In browsers, the models must be downloaded (about 1–4 MB per language with `tessdata_fast`).
 - Handwriting is not recognized.

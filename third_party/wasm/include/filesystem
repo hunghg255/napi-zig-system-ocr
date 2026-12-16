@@ -1,0 +1,31 @@
+// wasm32-wasi compatibility for Tesseract: libc++ is built without
+// filesystem support there. Tesseract uses std::filesystem::exists, and a
+// recursive directory listing to list models (here: none; models are
+// loaded from memory).
+#pragma once
+#include_next <filesystem>
+#if !_LIBCPP_HAS_FILESYSTEM
+#include <string>
+#include <sys/stat.h>
+namespace std {
+namespace filesystem {
+inline bool exists(const path &p) {
+  struct stat st;
+  return ::stat(p.c_str(), &st) == 0;
+}
+class directory_entry {
+public:
+  const filesystem::path &path() const noexcept { return path_; }
+
+private:
+  filesystem::path path_;
+};
+class recursive_directory_iterator {
+public:
+  recursive_directory_iterator(const filesystem::path &, directory_options) {}
+  const directory_entry *begin() const { return nullptr; }
+  const directory_entry *end() const { return nullptr; }
+};
+} // namespace filesystem
+} // namespace std
+#endif

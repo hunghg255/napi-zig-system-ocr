@@ -1,0 +1,18 @@
+// wasm32-wasi (single-threaded libc++) compatibility for Tesseract: libc++
+// without threads has no std::mutex. One thread, so locking is a no-op.
+#pragma once
+#include_next <mutex>
+#if !_LIBCPP_HAS_THREADS
+namespace std {
+class mutex {
+public:
+  constexpr mutex() noexcept = default;
+  mutex(const mutex &) = delete;
+  mutex &operator=(const mutex &) = delete;
+  void lock() {}
+  bool try_lock() { return true; }
+  void unlock() {}
+};
+class recursive_mutex : public mutex {};
+} // namespace std
+#endif

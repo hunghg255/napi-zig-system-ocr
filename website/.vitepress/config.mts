@@ -46,6 +46,8 @@ export default defineConfig({
     // The playground's module: keep its top-level await and the .wasm
     // asset as they are.
     build: { target: 'es2022' },
+    // The Tesseract worker (tesseract-worker.mjs) as an ES module worker.
+    worker: { format: 'es' },
     optimizeDeps: { exclude: ['@emnapi/core', '@emnapi/runtime'] },
   },
   themeConfig: {

@@ -89,3 +89,20 @@ test('engines are reused across calls in parallel', { skip: noModels }, async ()
   const results = await Promise.all(Array.from({ length: 6 }, () => addon.recognize(image, null, ['en-US'], null, tesseract)))
   for (const r of results) assert.equal(r.text, 'TOP\nBOTTOM')
 })
+
+test('models given as bytes, and the synchronous calls', { skip: noModels }, async () => {
+  // eng.traineddata under another name: only memory can have it.
+  const eng = readFileSync(join(process.env.SYSTEM_OCR_TESSDATA ?? (await import('../tessdata.mjs')).cacheDir(), 'eng.traineddata'))
+  addon.tesseractLoadModel('zzz_test', eng)
+  assert.ok(addon.tesseractLoadedModels().includes('zzz_test'))
+  const empty = await mkdtemp(join(tmpdir(), 'tessdata-'))
+  try {
+    const result = await addon.recognize(readFileSync(fixture('line-layout.png')), null, ['zzz_test'], null, { engine: 'tesseract', tessdata: empty })
+    assert.equal(result.text, 'TOP\nBOTTOM')
+  } finally {
+    await rm(empty, { recursive: true })
+  }
+  assert.equal(addon.tesseractRecognizeSync(readFileSync(fixture('line-layout.png')), ['zzz_test']).text, 'TOP\nBOTTOM')
+  assert.equal(addon.tesseractRecognizeSync(readFileSync(fixture('line-layout.png')), ['en-US']).text, 'TOP\nBOTTOM')
+  assert.throws(() => addon.tesseractLoadModel('a/b', eng), TypeError)
+})

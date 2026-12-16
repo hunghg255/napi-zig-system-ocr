@@ -54,3 +54,10 @@ pub const Request = struct {
     /// (then the user profile languages are used).
     preferred_langs: []const [:0]const u8,
 };
+
+/// The input of Tesseract's synchronous recognition: encoded image bytes,
+/// or RGBA pixels (`ImageData`).
+pub const SyncInput = union(enum) {
+    encoded: []const u8,
+    rgba: struct { pixels: []const u8, width: usize, height: usize },
+};

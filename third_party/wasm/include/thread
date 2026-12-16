@@ -1,0 +1,28 @@
+// wasm32-wasi (single-threaded libc++) compatibility for Tesseract: a
+// std::thread that runs its function at once, on the only thread. Tesseract
+// only starts threads to load training pages in the background.
+#pragma once
+#include_next <thread>
+#include <mutex>
+#include <chrono>
+#include <utility>
+#if !_LIBCPP_HAS_THREADS
+namespace std {
+class thread {
+public:
+  thread() noexcept = default;
+  template <class F, class... Args>
+  explicit thread(F &&f, Args &&...args) {
+    std::forward<F>(f)(std::forward<Args>(args)...);
+  }
+  bool joinable() const noexcept { return false; }
+  void join() {}
+  void detach() {}
+};
+namespace this_thread {
+inline void yield() noexcept {}
+template <class Rep, class Period>
+void sleep_for(const chrono::duration<Rep, Period> &) {}
+} // namespace this_thread
+} // namespace std
+#endif

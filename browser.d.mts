@@ -14,5 +14,7 @@ export type { Addon, LoadOptions } from 'system-ocr-wasm32-wasi'
 export * from './index.js'
 export { createRecognizer } from './browser-ocr.mjs'
 export type { Detector, BrowserImage, Recognizer } from './browser-ocr.mjs'
-/** Browsers: OCR through TextDetector, finished in Zig (browser-ocr.mjs). */
+export { createTesseractRecognizer } from './tesseract-browser.mjs'
+export type { TesseractRecognizer, TesseractRecognizerOptions, TesseractImage } from './tesseract-browser.mjs'
+/** Browsers: whether TextDetector is there (browser-ocr.mjs); Tesseract always is. */
 export declare const isSupported: () => boolean

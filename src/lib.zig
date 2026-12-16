@@ -27,7 +27,7 @@ pub const TextDetection = browser.TextDetection;
 pub const DetectedRect = browser.DetectedRect;
 
 const is_wasm = builtin.cpu.arch.isWasm();
-const has_tesseract = !is_wasm and build_options.tesseract;
+const has_tesseract = build_options.tesseract;
 const tesseract = if (has_tesseract) @import("tesseract.zig") else struct {};
 
 /// Which OCR engine `recognize` uses.
@@ -242,17 +242,21 @@ pub fn supportedLanguages(alloc: std.mem.Allocator, accuracy: ?OcrAccuracy) ![]c
 /// there is none, `'tesseract'` (or `'none'` in a build without it; in
 /// browsers, see `browser-ocr.mjs`).
 pub fn engine() []const u8 {
-    if (has_tesseract and std.mem.eql(u8, backend.engine_name, "none")) return "tesseract";
+    // (WebAssembly: `recognize` is unavailable there; Tesseract runs through
+    // `tesseractRecognizeSync`.)
+    if (has_tesseract and !is_wasm and std.mem.eql(u8, backend.engine_name, "none")) return "tesseract";
     return backend.engine_name;
 }
 
 /// The Tesseract models found (`['eng', 'vie']`), searching `tessdata`
-/// first; `[]` in a build without Tesseract.
+/// first; on WebAssembly, those given with `tesseractLoadModel`; `[]` in a
+/// build without Tesseract.
 pub fn tesseractLanguages(alloc: std.mem.Allocator, tessdata: ?[]const u8) ![]const []const u8 {
     if (!has_tesseract) {
         _ = .{ alloc, tessdata };
         return &.{};
     }
+    if (is_wasm) return tesseract.loadedModels(alloc); // no files to search
     return tesseract.installedModels(alloc, tessdata);
 }
 
@@ -260,6 +264,53 @@ pub fn tesseractLanguages(alloc: std.mem.Allocator, tessdata: ?[]const u8) ![]co
 /// `'zh-Hant'` -> `'chi_tra'`; other names pass through (`'vie'`).
 pub fn tesseractModelName(tag: []const u8) []const u8 {
     return @import("tesseract_languages.zig").modelName(tag);
+}
+
+/// Hands Tesseract a model as bytes (`vie.traineddata` -> name `'vie'`),
+/// used before the tessdata directories. The only way to give models to the
+/// WebAssembly build. Replaces a model of the same name.
+pub fn tesseractLoadModel(env: napi.Env, name: []const u8, data: napi.Typed(napi.Bytes, "Uint8Array")) !void {
+    if (!has_tesseract) return env.throw(.@"error", "system-ocr was built without Tesseract", .{});
+    tesseract.loadModel(name, data.value.data) catch |err| switch (err) {
+        error.InvalidModelName => return env.throw(.type_error, "model name must be letters, digits, '_' or '-' (e.g. 'vie', 'chi_sim')", .{}),
+        else => |e| return e,
+    };
+}
+
+/// The models given with `tesseractLoadModel`, sorted.
+pub fn tesseractLoadedModels(alloc: std.mem.Allocator) ![]const []const u8 {
+    if (!has_tesseract) return &.{};
+    return tesseract.loadedModels(alloc);
+}
+
+/// Recognizes an encoded image (PNG, JPEG, BMP, GIF) with Tesseract on the
+/// calling thread: blocks it, so in browsers call it from a Web Worker
+/// (`tesseract-worker.mjs` does).
+/// @param image - The image's bytes
+/// @param preferredLangs - Language tags or model names. Default `["en-US"]`.
+/// @param tessdata - A directory with Tesseract models (not in browsers).
+pub fn tesseractRecognizeSync(alloc: std.mem.Allocator, image: napi.Typed(napi.Bytes, "Uint8Array"), preferredLangs: ?[]const []const u8, tessdata: ?[]const u8) !napi.Result(OcrResult) {
+    return recognizeSyncWith(alloc, .{ .encoded = image.value.data }, preferredLangs, tessdata);
+}
+
+/// Like `tesseractRecognizeSync`, from RGBA pixels (an `ImageData`'s
+/// `data`, `width * height * 4` bytes); transparency counts as white.
+pub fn tesseractRecognizePixelsSync(alloc: std.mem.Allocator, pixels: napi.Typed(napi.Bytes, "Uint8Array | Uint8ClampedArray"), width: u32, height: u32, preferredLangs: ?[]const []const u8, tessdata: ?[]const u8) !napi.Result(OcrResult) {
+    return recognizeSyncWith(alloc, .{ .rgba = .{ .pixels = pixels.value.data, .width = width, .height = height } }, preferredLangs, tessdata);
+}
+
+fn recognizeSyncWith(alloc: std.mem.Allocator, input: types.SyncInput, preferred_langs: ?[]const []const u8, tessdata: ?[]const u8) !napi.Result(OcrResult) {
+    if (!has_tesseract) {
+        _ = .{ alloc, input, preferred_langs, tessdata };
+        return .fail("UnsupportedPlatform", "system-ocr was built without Tesseract");
+    }
+    const langs: []const []const u8 = preferred_langs orelse &.{};
+    const tags = try alloc.alloc([:0]const u8, langs.len);
+    for (tags, langs) |*tag, lang| tag.* = try alloc.dupeSentinel(u8, lang, 0);
+    var diag: types.Diagnostic = .{};
+    const result = tesseract.recognizeSync(alloc, input, tags, .{ .tessdata = tessdata }, &diag) catch |err|
+        return .fail(@errorName(err), diag.message orelse defaultMessage(err));
+    return .{ .ok = result };
 }
 
 /// The Tesseract version linked in (`'5.5.5'`), or `null` without it.
