@@ -38,12 +38,17 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Tesseract and Leptonica are compiled for every native target (a few
+    # minutes each); the Zig cache keeps them between runs.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: mlugg/setup-zig@v2
         with:
           version: ${{ env.ZIG_VERSION }}
+          # (mlugg/setup-zig caches the global Zig cache, where the
+          # compiled C/C++ objects are.)
+          cache-key: tesseract-${{ hashFiles('build.zig.zon', 'third_party/**') }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -94,7 +99,15 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: binaries
+      # The Tesseract models the tests read (tessdata_fast, ~5 MB).
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/tessdata
+          key: tessdata-fast-vie-eng-v1
+      - run: node bin/system-ocr-tessdata.mjs vi-VN en-US --dir "${{ runner.temp }}/tessdata"
       - run: npm test
+        env:
+          SYSTEM_OCR_TESSDATA: ${{ runner.temp }}/tessdata
 
   publish:
     needs: test
@@ -127,6 +140,11 @@ jobs:
             npm pkg set repository.type=git "repository.url=git+${{ github.server_url }}/${{ github.repository }}.git"
           fi
       - run: npx napi-zig artifacts
+      # The platform packages carry the binaries, so they carry the
+      # licenses of what is compiled in (Tesseract, Leptonica, stb_image)
+      # too: npm always packs LICENSE.
+      - name: Third-party notices in the platform packages
+        run: for dir in npm/*/; do cat LICENSE THIRD_PARTY_NOTICES.md > "$dir/LICENSE"; done
       # (Trusted publishing makes the provenance statement anyway; with a
       # token, --provenance asks for it. A private repository gets none:
       # remove --provenance there.)

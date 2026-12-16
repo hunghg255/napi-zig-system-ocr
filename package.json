@@ -1,7 +1,7 @@
 {
   "name": "system-ocr",
   "version": "0.1.0",
-  "description": "OCR via the system provided API (Vision on macOS, Windows.Media.Ocr on Windows), written in Zig with napi-zig; WebAssembly build for browsers",
+  "description": "OCR via the system provided API (Vision on macOS, Windows.Media.Ocr on Windows) or Tesseract built in (Linux, Vietnamese and 100+ languages), written in Zig with napi-zig; WebAssembly build for browsers",
   "main": "index.js",
   "types": "index.d.ts",
   "browser": "browser.mjs",
@@ -36,6 +36,10 @@
       "types": "./searchable-pdf.d.mts",
       "default": "./searchable-pdf.mjs"
     },
+    "./tessdata": {
+      "types": "./tessdata.d.mts",
+      "default": "./tessdata.mjs"
+    },
     "./wasm32-wasi": {
       "types": "./wasm/wasm32-wasi/index.d.mts",
       "default": "./wasm/wasm32-wasi/index.mjs"
@@ -61,8 +65,11 @@
     "wasm",
     "searchable-pdf.mjs",
     "searchable-pdf.d.mts",
+    "tessdata.mjs",
+    "tessdata.d.mts",
     "fonts",
-    "bin"
+    "bin",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "napi": {
     "name": "system-ocr",
@@ -71,6 +78,8 @@
       "darwin-arm64",
       "win32-x64",
       "win32-arm64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu",
       "wasm32-wasi"
     ]
   },
@@ -127,7 +136,8 @@
     "node": ">= 18.17"
   },
   "bin": {
-    "system-ocr-pdf": "bin/system-ocr-pdf.mjs"
+    "system-ocr-pdf": "bin/system-ocr-pdf.mjs",
+    "system-ocr-tessdata": "bin/system-ocr-tessdata.mjs"
   },
   "peerDependencies": {
     "@embedpdf/pdfium": "^2.15.1"

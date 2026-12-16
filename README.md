@@ -13,14 +13,14 @@ engine có sẵn của hệ điều hành, cùng API với bản Rust, kèm bả
 | macOS 10.15+ (x64, arm64) | Vision `VNRecognizeTextRequest` | Objective-C runtime (`objc_msgSend`), `dlopen` Vision.framework lúc chạy |
 | Windows 10+ (x64, arm64) | `Windows.Media.Ocr` | WinRT ABI thô (vtable COM), `LoadLibraryW` combase/shcore/shlwapi lúc chạy |
 | Trình duyệt (wasm32-wasi) | `TextDetector` (Shape Detection API) của trình duyệt | Zig/wasm xử lý kết quả; nhận dạng do trình duyệt làm |
-| Linux, ... | không có | `recognize` reject với `code: 'UnsupportedPlatform'` |
+| Linux (x64, arm64) + mọi nền tảng native | **Tesseract 5.5.5** build từ mã nguồn, link tĩnh | `third_party/tesseract.zig` biên dịch Tesseract + Leptonica bằng `zig c++`, gọi qua C API |
 
 Không link framework / import library nào lúc build, nên **mọi target
 cross-compile được từ một máy Linux** (không cần Xcode, Swift hay Windows SDK):
 
 ```sh
 npm install
-npx napi-zig build --all     # darwin-x64, darwin-arm64, win32-x64, win32-arm64, wasm32-wasi
+npx napi-zig build --all     # darwin-x64/arm64, win32-x64/arm64, linux-x64/arm64-gnu, wasm32-wasi
 npm test                     # node:test (+ Chromium headless nếu có Playwright)
 zig build test               # unit test Zig (hình học bbox, thứ tự dòng)
 ```
@@ -49,6 +49,35 @@ export declare function recognize(image: string | Uint8Array, accuracy?: OcrAccu
 Thêm so với bản gốc: `engine()` (`'vision'` / `'windows.media.ocr'` / `'none'`),
 `fromTextDetections(detections, width, height)` (phần hậu xử lý dùng chung với
 trình duyệt) và `normalizedBoundingBox(...)`.
+
+## Tesseract: tiếng Việt trên Windows, OCR trên Linux
+
+Bản native có kèm **Tesseract 5.5.5** (Apache-2.0) và Leptonica (BSD), build từ
+mã nguồn bằng Zig rồi link tĩnh vào addon. Nhờ đó có tiếng Việt và hơn 100
+ngôn ngữ khác ở nơi engine của hệ điều hành không có, ví dụ Windows.Media.Ocr
+không đọc được tiếng Việt, còn Linux thì không có engine nào.
+
+```sh
+npx system-ocr-tessdata vi-VN en-US     # tải vie + eng (tessdata_fast, ~5 MB) vào thư mục cache
+npx system-ocr-tessdata --list          # các model tìm thấy
+```
+
+```js
+await recognize(img, null, ['vi-VN'])                                   // 'auto': Vision trên macOS, Tesseract trên Windows/Linux
+await recognize(img, null, ['vi-VN'], null, { engine: 'tesseract' })    // ép dùng Tesseract
+await recognize(img, null, ['vi-VN'], null, { tessdata: '/srv/tessdata' })
+```
+
+`engine: 'auto'` (mặc định) dùng engine hệ điều hành nếu nó có đủ ngôn ngữ được
+yêu cầu, không thì dùng Tesseract. Model được tìm lần lượt ở `tessdata`,
+`$SYSTEM_OCR_TESSDATA`, `$TESSDATA_PREFIX`, thư mục cache của
+`system-ocr-tessdata`, rồi các chỗ cài phổ biến (`/usr/share/tesseract-ocr/5/tessdata`...).
+Mỗi binary nặng thêm khoảng 4–6 MB; build không kèm Tesseract thì dùng
+`zig build -Dtesseract=false`.
+
+Phiếu khám tiếng Việt mẫu (`test/fixtures/scan-vi.pdf`, dữ liệu giả) đọc bằng
+`tessdata_fast` mất khoảng 0,3 s/trang trên Linux. Kết quả đúng gần hết, sai một
+chữ ("Chấn đoán" thay vì "Chẩn đoán"); Vision trên macOS đọc đúng hoàn toàn.
 
 ## PDF scan → bôi đen, copy được (dùng với EmbedPDF)
 
@@ -108,6 +137,7 @@ Demo: `npm run build:wasm && npm run demo` rồi mở
 | Chromium headless: tải wasm, `createImageBitmap`, detector, Zig hậu xử lý, vẽ bbox | ✅ (detector giả lập — Linux không có backend) |
 | Chromium + cờ trên Linux → lỗi `TextDetectorUnavailable` rõ ràng | ✅ |
 | OCR thật trên macOS arm64 (Vision, Accurate + Fast) và Windows x64 (Windows.Media.Ocr), Node 22 & 24 | ✅ GitHub Actions (`macos-latest`, `windows-latest`) |
+| Tesseract: build chéo đủ 6 target native từ Linux; OCR tiếng Việt trên Linux | ✅ |
 
 Khác biệt so với bản Rust: chưa port nhánh Swift sidecar
 `RecognizeDocumentsRequest` (macOS 26+, cần `swiftc`); luôn dùng
@@ -123,6 +153,10 @@ src/geometry.zig    chuẩn hoá & xoay bbox (+ test)
 src/macos.zig       Vision qua Objective-C runtime
 src/windows.zig     Windows.Media.Ocr qua WinRT COM
 src/browser.zig     TextDetector -> OcrResult (+ test), dùng cả ở wasm lẫn native
+src/tesseract.zig   engine Tesseract: tìm model, giải mã ảnh (stb_image), pool engine, AbortSignal
+src/tesseract_languages.zig  BCP 47 -> tên model Tesseract (+ test)
+third_party/        tesseract.zig (build Tesseract + Leptonica), stb_image
+tessdata.mjs        tải model Tesseract (bin/system-ocr-tessdata.mjs)
 browser-ocr.mjs     recognize() cho trình duyệt
 demo/               trang demo wasm
 test/               node:test, wasm, Chromium (Playwright)
@@ -138,5 +172,10 @@ everything loaded at run time so all targets cross-compile from Linux. The
 OCR, recognition comes from the browser's `TextDetector` (experimental,
 Chromium on macOS/Windows/ChromeOS/Android) and the Zig code does the
 post-processing. Native OCR on macOS/Windows is exercised by CI only.
+
+Native builds also link Tesseract 5.5.5 and Leptonica, compiled from source
+with Zig (`third_party/tesseract.zig`): OCR on Linux, and Vietnamese and 100+
+other languages where the system engine lacks them (`engine: 'auto'`, the
+default). Models: `npx system-ocr-tessdata vi-VN en-US`.
 
 Test images in `test/fixtures` come from the upstream project (MIT).

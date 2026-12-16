@@ -16,6 +16,7 @@ function sidebar(prefix: '' | '/vi', t: (en: string, vi: string) => string): Def
       items: [
         { text: t('API reference', 'Tham chiếu API'), link: `${prefix}/guide/api` },
         { text: t('Browser & WebAssembly', 'Trình duyệt & WebAssembly'), link: `${prefix}/guide/browser` },
+        { text: t('Tesseract engine', 'Engine Tesseract'), link: `${prefix}/guide/tesseract` },
         { text: t('Searchable PDF (EmbedPDF)', 'PDF scan có lớp chữ (EmbedPDF)'), link: `${prefix}/guide/searchable-pdf` },
         { text: t('How it works', 'Cách hoạt động'), link: `${prefix}/guide/how-it-works` },
       ],

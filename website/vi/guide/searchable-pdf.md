@@ -6,7 +6,7 @@ PDF scan chỉ là ảnh của từng trang nên trình xem không có gì để
 [EmbedPDF](https://www.embedpdf.com), bạn bôi đen, copy và tìm kiếm được mà không cần plugin gì.
 
 Phần xử lý PDF dùng [`@embedpdf/pdfium`](https://www.npmjs.com/package/@embedpdf/pdfium), chính bản
-PDFium mà EmbedPDF dùng. OCR chạy ngay trên máy (Vision trên macOS, Windows.Media.Ocr trên Windows):
+PDFium mà EmbedPDF dùng. OCR chạy ngay trên máy (Vision trên macOS, Windows.Media.Ocr trên Windows, hoặc Tesseract có sẵn, chạy cả trên Linux):
 không trang nào bị gửi ra ngoài.
 
 ## Dòng lệnh
@@ -66,8 +66,10 @@ Cách làm thường gặp trong HIS: khi có file scan được tải lên, m�
 - Ngôn ngữ dùng được tuỳ hệ điều hành: kiểm tra bằng `system-ocr-pdf --languages`. Thẻ ngôn ngữ được
   tự khớp với tên engine dùng (`vi-VN` thành `vi-VT` trên Vision).
 - **Tiếng Việt** (đã thử trên CI với phiếu khám giả): Vision trên macOS đọc đúng hoàn toàn, đủ dấu,
-  ở chế độ `Accurate` (`Fast` không có tiếng Việt). Windows.Media.Ocr trên máy CI chỉ có `en-US` và mất
-  dấu (`Chän doån: Viém phé quån cäp`), nên với bệnh án tiếng Việt hãy chạy trên macOS.
+  ở chế độ `Accurate` (`Fast` không có tiếng Việt). Windows.Media.Ocr không có tiếng
+  Việt (mất dấu: `Chän doån: Viém phé quån cäp`), nên trên Windows và Linux
+  [engine Tesseract](./tesseract) sẽ đọc thay (chạy `npx system-ocr-tessdata vi-VN` một lần). Tesseract đọc
+  đúng phiếu mẫu, chỉ sai một chữ ("Chấn" thay vì "Chẩn").
 - Font kèm theo (`fonts/SystemOCRSans-Regular.ttf`, tập con của Noto Sans, giấy phép OFL) có đủ chữ
   Latin và tiếng Việt. Với chữ viết khác, truyền `font: readFileSync('font.ttf')`. Font không bao giờ
   được vẽ ra, nó chỉ để ánh xạ ký tự khi copy và tìm kiếm.

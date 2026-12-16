@@ -237,10 +237,12 @@ function defaultFont() {
   return readFileSync(new URL('./fonts/SystemOCRSans-Regular.ttf', import.meta.url))
 }
 
-async function defaultRecognize() {
+async function defaultRecognize({ engine, tessdata } = {}) {
   const mod = await import('system-ocr')
   const addon = mod.recognize ? mod : mod.default
-  return (image, accuracy, langs) => addon.recognize(image, accuracy, matchLanguages(addon, accuracy, langs))
+  const engineOptions = engine || tessdata ? { engine: engine ?? null, tessdata: tessdata ?? null } : null
+  return (image, accuracy, langs, signal) =>
+    addon.recognize(image, accuracy, matchLanguages(addon, accuracy, langs), signal ?? null, engineOptions)
 }
 
 // Engines name languages their own way (Vision says vi-VT for Vietnamese):
@@ -276,6 +278,8 @@ export function matchLanguages(addon, accuracy, langs) {
  * @param {number} [options.concurrency] pages recognized at once (default 2)
  * @param {Uint8Array} [options.font] TrueType font for the text layer (default Noto Sans)
  * @param {string} [options.password]
+ * @param {'auto'|'system'|'tesseract'} [options.engine] OCR engine (default 'auto': the system one unless it lacks a language, then Tesseract)
+ * @param {string} [options.tessdata] directory with Tesseract models (vie.traineddata, ...)
  * @param {(image: Uint8Array, accuracy?: number, langs?: string[], signal?: AbortSignal) => Promise<{lines: {text: string, boundingBox: {x:number,y:number,width:number,height:number}}[]}>} [options.recognize]
  * @param {(progress: {index: number, total: number, status: 'ocr'|'skipped'|'failed', lines?: number, ms?: number, error?: unknown}) => void} [options.onPage]
  * @param {AbortSignal} [options.signal]
@@ -292,7 +296,7 @@ export async function makeSearchablePdf(input, options = {}) {
     onPage,
     signal,
   } = options
-  const recognize = options.recognize ?? (await defaultRecognize())
+  const recognize = options.recognize ?? (await defaultRecognize(options))
   const fontData = options.font ?? defaultFont()
 
   const m = await loadPdfium()

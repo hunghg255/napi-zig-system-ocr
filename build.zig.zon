@@ -8,6 +8,18 @@
             .url = "https://github.com/hunghg255/napi-zig/archive/refs/tags/v1.24.0.tar.gz",
             .hash = "napi-1.24.0-C3yal3bVDgC-T0yrMG6B3Mvue47lRxiJNE8zO5CF3oOQ",
         },
+        // The Tesseract backend (third_party/tesseract.zig); not fetched
+        // for wasm or with -Dtesseract=false.
+        .tesseract = .{
+            .url = "https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.5.tar.gz",
+            .hash = "N-V-__8AABxShwDwhZixzU0NRYivIGcMWjbJpFqpA78rKQDB",
+            .lazy = true,
+        },
+        .leptonica = .{
+            .url = "https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.87.0.tar.gz",
+            .hash = "N-V-__8AAOjWeQHQHpJIFosnV8d0I2n0gR4jiNn1hus2J0LW",
+            .lazy = true,
+        },
     },
-    .paths = .{ "build.zig", "build.zig.zon", "src" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "third_party" },
 }

@@ -8,7 +8,7 @@ copy and search, with no viewer plugin needed.
 
 The PDF work uses [`@embedpdf/pdfium`](https://www.npmjs.com/package/@embedpdf/pdfium), the same
 PDFium build EmbedPDF uses. The OCR runs on the machine itself (Vision on macOS,
-Windows.Media.Ocr on Windows): no page leaves the server.
+Windows.Media.Ocr on Windows, or the built-in Tesseract, also on Linux): no page leaves the server.
 
 ## Command line
 
@@ -68,8 +68,10 @@ machine makes `*.ocr.pdf` next to the original, which is kept untouched; the vie
 - Which languages are available depends on the OS: check with `system-ocr-pdf --languages`.
   Tags are matched to the engine's own (`vi-VN` becomes `vi-VT` on Vision).
 - **Vietnamese** (tested in CI on a made-up form): macOS Vision reads it exactly, accents included,
-  in `Accurate` mode (`Fast` has no Vietnamese). Windows.Media.Ocr on the CI machine offered only
-  `en-US` and lost the accents (`Chän doån: Viém phé quån cäp`), so use macOS for Vietnamese records.
+  in `Accurate` mode (`Fast` has no Vietnamese). Windows.Media.Ocr has no Vietnamese
+  (it lost the accents: `Chän doån: Viém phé quån cäp`), so on Windows and Linux the
+  [Tesseract engine](./tesseract) reads it instead (`npx system-ocr-tessdata vi-VN` once). It reads
+  that form correctly except for one word ("Chấn" for "Chẩn").
 - The bundled font (`fonts/SystemOCRSans-Regular.ttf`, a Noto Sans subset under the OFL) covers
   Latin and Vietnamese. For other scripts pass `font: readFileSync('your.ttf')`. The font is never
   drawn, it only maps characters for copy and search.

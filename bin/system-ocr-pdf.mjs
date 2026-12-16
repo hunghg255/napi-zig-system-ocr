@@ -3,6 +3,7 @@
 // selected, copied and searched (EmbedPDF, pdf.js, Acrobat, browsers...).
 //
 //   system-ocr-pdf scan.pdf [out.pdf] [--lang vi-VN] [--dpi 300] [--fast] [--force] [--pages 1,3-5]
+//                  [--engine auto|system|tesseract] [--tessdata <dir>]
 //   system-ocr-pdf --languages            the OCR languages of this machine
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
@@ -16,19 +17,26 @@ const { values, positionals } = parseArgs({
     force: { type: 'boolean', default: false },
     pages: { type: 'string' },
     password: { type: 'string' },
+    engine: { type: 'string' },
+    tessdata: { type: 'string' },
     languages: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
 
-const usage = 'usage: system-ocr-pdf <scan.pdf> [out.pdf] [--lang vi-VN] [--dpi 300] [--fast] [--force] [--pages 1,3-5] [--password ...]\n       system-ocr-pdf --languages'
+const usage = 'usage: system-ocr-pdf <scan.pdf> [out.pdf] [--lang vi-VN] [--dpi 300] [--fast] [--force] [--pages 1,3-5] [--password ...] [--engine auto|system|tesseract] [--tessdata <dir>]\n       system-ocr-pdf --languages'
 if (values.help) {
   console.log(usage)
   process.exit(0)
 }
 if (values.languages) {
-  const { supportedLanguages, engine } = await import('system-ocr')
-  console.log(`${engine()}: ${supportedLanguages().join(', ') || '(none)'}`)
+  const { supportedLanguages, engine, tesseractLanguages, tesseractVersion } = await import('system-ocr')
+  if (engine() !== 'tesseract') console.log(`${engine()}: ${supportedLanguages().join(', ') || '(none)'}`)
+  const version = tesseractVersion?.()
+  if (version) {
+    const models = tesseractLanguages(values.tessdata ?? null)
+    console.log(`tesseract ${version}: ${models.join(', ') || '(no models: npx system-ocr-tessdata vi-VN en-US)'}`)
+  }
   process.exit(0)
 }
 const [input, output = input.replace(/(\.pdf)?$/i, '.ocr.pdf')] = positionals
@@ -54,6 +62,8 @@ const { pdf, pages } = await makeSearchablePdf(await readFile(input), {
   force: values.force,
   pages: parsePages(values.pages),
   password: values.password,
+  engine: values.engine,
+  tessdata: values.tessdata,
   onPage: ({ index, total, status, lines, ms, error }) => {
     const detail = status === 'ocr' ? `${lines} lines, ${ms} ms` : status === 'failed' ? String(error?.message ?? error) : 'has text already'
     console.error(`page ${index + 1}/${total}: ${status} (${detail})`)

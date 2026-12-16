@@ -3,6 +3,9 @@
 //!
 //! - macOS: Vision (`VNRecognizeTextRequest`) through the Objective-C runtime;
 //! - Windows: `Windows.Media.Ocr` through WinRT COM interfaces;
+//! - Tesseract 5 (`tesseract.zig`, built from source): Linux, and any
+//!   language the system engine lacks (Vietnamese on Windows), with
+//!   `engine: 'auto'` (the default) or `'tesseract'`;
 //! - WebAssembly (browsers): the post-processing half runs in Zig and the
 //!   recognition itself comes from the browser's `TextDetector` (Shape
 //!   Detection API), driven by `browser-ocr.mjs`.
@@ -10,6 +13,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const napi = @import("napi");
+const build_options = @import("build_options");
 
 const types = @import("types.zig");
 const geometry = @import("geometry.zig");
@@ -23,6 +27,30 @@ pub const TextDetection = browser.TextDetection;
 pub const DetectedRect = browser.DetectedRect;
 
 const is_wasm = builtin.cpu.arch.isWasm();
+const has_tesseract = !is_wasm and build_options.tesseract;
+const tesseract = if (has_tesseract) @import("tesseract.zig") else struct {};
+
+/// Which OCR engine `recognize` uses.
+pub const OcrEngine = enum {
+    /// The system engine, unless it lacks one of the requested languages
+    /// (or there is none, as on Linux): then Tesseract.
+    auto,
+    /// Vision on macOS, Windows.Media.Ocr on Windows.
+    system,
+    /// Tesseract, with the models found on the tessdata search path.
+    tesseract,
+};
+
+pub const RecognizeOptions = struct {
+    /// Default `'auto'`.
+    engine: ?OcrEngine = null,
+    /// A directory with Tesseract models (`vie.traineddata`, ...). Searched
+    /// before `$SYSTEM_OCR_TESSDATA`, `$TESSDATA_PREFIX` and the usual
+    /// install locations.
+    tessdata: ?[]const u8 = null,
+};
+
+const Resolved = enum { system, tesseract };
 
 const backend = switch (builtin.os.tag) {
     .macos => @import("macos.zig"),
@@ -35,6 +63,8 @@ const Job = struct {
     image: types.Image,
     accuracy: OcrAccuracy,
     langs: [][:0]u8,
+    engine: Resolved,
+    tessdata: ?[]u8,
 
     pub const napi_task_owned = true;
 
@@ -46,16 +76,25 @@ const Job = struct {
         }
         for (self.langs) |lang| gpa.free(lang);
         gpa.free(self.langs);
+        if (self.tessdata) |dir| gpa.free(dir);
     }
 };
 
 fn recognizeWork(arena: std.mem.Allocator, token: napi.CancelToken, job: Job) napi.Result(OcrResult) {
     var diag: types.Diagnostic = .{};
-    const result = backend.performOcr(arena, token, .{
+    const request: types.Request = .{
         .image = job.image,
         .accuracy = job.accuracy,
         .preferred_langs = job.langs,
-    }, &diag) catch |err| {
+    };
+    const outcome = switch (job.engine) {
+        .system => backend.performOcr(arena, token, request, &diag),
+        .tesseract => if (has_tesseract)
+            tesseract.performOcr(arena, token, request, .{ .tessdata = job.tessdata }, &diag)
+        else
+            unreachable,
+    };
+    const result = outcome catch |err| {
         const message = diag.message orelse defaultMessage(err);
         return .fail(@errorName(err), message);
     };
@@ -65,14 +104,14 @@ fn recognizeWork(arena: std.mem.Allocator, token: napi.CancelToken, job: Job) na
 fn defaultMessage(err: anyerror) []const u8 {
     return switch (err) {
         error.NoTextRecognized => "No text recognized",
-        error.UnsupportedPlatform => "system-ocr: no system OCR engine on this platform (macOS and Windows only)",
+        error.UnsupportedPlatform => "system-ocr: no system OCR engine on this platform (macOS and Windows only), and this build has no Tesseract",
         error.Cancelled => "The operation was aborted",
         error.OutOfMemory => "Out of memory",
         else => @errorName(err),
     };
 }
 
-fn makeJob(env: napi.Env, alloc: std.mem.Allocator, image: napi.Value, accuracy: ?OcrAccuracy, preferred_langs: ?[]const []const u8) !Job {
+fn makeJob(env: napi.Env, alloc: std.mem.Allocator, image: napi.Value, accuracy: ?OcrAccuracy, preferred_langs: ?[]const []const u8, engine_choice: Resolved, tessdata: ?[]const u8) !Job {
     const gpa = napi.allocator;
     const owned_image: types.Image = switch (try image.typeOf()) {
         .string => blk: {
@@ -105,7 +144,46 @@ fn makeJob(env: napi.Env, alloc: std.mem.Allocator, image: napi.Value, accuracy:
         filled += 1;
     }
 
-    return .{ .image = owned_image, .accuracy = accuracy orelse .Accurate, .langs = langs };
+    const owned_tessdata = if (tessdata) |dir| try gpa.dupe(u8, dir) else null;
+    return .{
+        .image = owned_image,
+        .accuracy = accuracy orelse .Accurate,
+        .langs = langs,
+        .engine = engine_choice,
+        .tessdata = owned_tessdata,
+    };
+}
+
+/// `'auto'`: the system engine when there is one and it lists every
+/// requested language (compared by language subtag: `vi-VN` matches
+/// Vision's `vi-VT`), else Tesseract.
+fn resolveEngine(env: napi.Env, alloc: std.mem.Allocator, choice: OcrEngine, accuracy: OcrAccuracy, langs: []const []const u8) !Resolved {
+    const has_system = !std.mem.eql(u8, backend.engine_name, "none");
+    switch (choice) {
+        .system => return .system,
+        .tesseract => {
+            if (!has_tesseract) return env.throw(.@"error", "system-ocr was built without Tesseract", .{});
+            return .tesseract;
+        },
+        .auto => {
+            if (!has_tesseract) return .system;
+            if (!has_system) return .tesseract;
+            if (langs.len == 0) return .system;
+            const supported = backend.supportedLanguages(alloc, accuracy) catch return .system;
+            for (langs) |lang| {
+                if (lang.len == 3 and std.mem.indexOfScalar(u8, lang, '-') == null) return .tesseract; // a Tesseract model name
+                for (supported) |s| {
+                    if (std.ascii.eqlIgnoreCase(primarySubtag(s), primarySubtag(lang))) break;
+                } else return .tesseract;
+            }
+            return .system;
+        },
+    }
+}
+
+fn primarySubtag(tag: []const u8) []const u8 {
+    const end = std.mem.indexOfAny(u8, tag, "-_") orelse tag.len;
+    return tag[0..end];
 }
 
 /// What `recognize` returns: a promise natively; on WebAssembly a throw,
@@ -118,6 +196,7 @@ const RecognizeResult = if (is_wasm) error{UseBrowserOcr}!void else anyerror!nap
 /// @param accuracy - The accuracy of the OCR. Default is `Accurate`. Ignored on Windows.
 /// @param preferredLangs - The preferred languages for the OCR. Default is `["en-US"]`. On Windows, only the first language is used.
 /// @param signal - The signal to abort the OCR.
+/// @param options - `engine` (`'auto'`, `'system'` or `'tesseract'`) and `tessdata`, the directory of Tesseract models.
 pub fn recognize(
     env: napi.Env,
     alloc: std.mem.Allocator,
@@ -125,12 +204,15 @@ pub fn recognize(
     accuracy: ?OcrAccuracy,
     preferredLangs: ?[]const []const u8,
     signal: ?napi.AbortSignal,
+    options: ?RecognizeOptions,
 ) RecognizeResult {
     if (is_wasm) {
-        _ = .{ env, alloc, image, accuracy, preferredLangs, signal };
+        _ = .{ env, alloc, image, accuracy, preferredLangs, signal, options };
         return error.UseBrowserOcr;
     }
-    const job = try makeJob(env, alloc, image.value, accuracy, preferredLangs);
+    const opts = options orelse RecognizeOptions{};
+    const engine_choice = try resolveEngine(env, alloc, opts.engine orelse .auto, accuracy orelse .Accurate, preferredLangs orelse &.{});
+    const job = try makeJob(env, alloc, image.value, accuracy, preferredLangs, engine_choice, opts.tessdata);
     return napi.Async(napi.Result(OcrResult)).spawn(recognizeWork, .{job}).cancelOn(signal);
 }
 
@@ -156,10 +238,34 @@ pub fn supportedLanguages(alloc: std.mem.Allocator, accuracy: ?OcrAccuracy) ![]c
     return backend.supportedLanguages(alloc, accuracy orelse .Accurate);
 }
 
-/// Which engine `recognize` uses here: `'vision'`, `'windows.media.ocr'`,
-/// or `'none'` (Linux and others; in browsers, see `browser-ocr.mjs`).
+/// The system engine here: `'vision'`, `'windows.media.ocr'`, or, where
+/// there is none, `'tesseract'` (or `'none'` in a build without it; in
+/// browsers, see `browser-ocr.mjs`).
 pub fn engine() []const u8 {
+    if (has_tesseract and std.mem.eql(u8, backend.engine_name, "none")) return "tesseract";
     return backend.engine_name;
+}
+
+/// The Tesseract models found (`['eng', 'vie']`), searching `tessdata`
+/// first; `[]` in a build without Tesseract.
+pub fn tesseractLanguages(alloc: std.mem.Allocator, tessdata: ?[]const u8) ![]const []const u8 {
+    if (!has_tesseract) {
+        _ = .{ alloc, tessdata };
+        return &.{};
+    }
+    return tesseract.installedModels(alloc, tessdata);
+}
+
+/// The Tesseract model name for a language tag: `'vi-VN'` -> `'vie'`,
+/// `'zh-Hant'` -> `'chi_tra'`; other names pass through (`'vie'`).
+pub fn tesseractModelName(tag: []const u8) []const u8 {
+    return @import("tesseract_languages.zig").modelName(tag);
+}
+
+/// The Tesseract version linked in (`'5.5.5'`), or `null` without it.
+pub fn tesseractVersion() ?[]const u8 {
+    if (!has_tesseract) return null;
+    return tesseract.version();
 }
 
 comptime {
@@ -169,4 +275,5 @@ comptime {
 test {
     _ = geometry;
     _ = browser;
+    if (has_tesseract) _ = tesseract;
 }

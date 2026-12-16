@@ -11,7 +11,15 @@ function recognize(
   accuracy?: OcrAccuracy | null,
   preferredLangs?: string[] | null,
   signal?: AbortSignal | null,
+  options?: RecognizeOptions | null,
 ): Promise<OcrResult>
+
+interface RecognizeOptions {
+  /** Default 'auto'. */
+  engine?: 'auto' | 'system' | 'tesseract' | null
+  /** Directory with Tesseract models (vie.traineddata, ...). */
+  tessdata?: string | null
+}
 ```
 
 | Parameter | Meaning |
@@ -19,7 +27,9 @@ function recognize(
 | `image` | A file path, or the encoded image (`Buffer`, `Uint8Array`, `ArrayBuffer`). The bytes are copied once, so the buffer can be reused right away. |
 | `accuracy` | `OcrAccuracy.Accurate` (default) or `OcrAccuracy.Fast`. Ignored on Windows. |
 | `preferredLangs` | BCP 47 tags, e.g. `['en-US', 'fr-FR']`. Default `['en-US']` on macOS (Vision also detects the language on macOS 13+). On Windows only the first one is used; with none, the user profile's languages. |
-| `signal` | Aborts the task: the promise rejects with an `AbortError`. On Windows the running WinRT operation is cancelled too. |
+| `signal` | Aborts the task: the promise rejects with an `AbortError`. On Windows the running WinRT operation is cancelled too, and so is a running Tesseract recognition. |
+| `options.engine` | `'auto'` (default): the system engine if it lists every requested language, else [Tesseract](./tesseract). `'system'` or `'tesseract'` force one. |
+| `options.tessdata` | Where to look for Tesseract models first. |
 
 ### Errors
 
@@ -33,7 +43,9 @@ The promise rejects with an `Error` whose `code` says what failed:
 | `CouldNotOpenFile`, `CouldNotRecognizeFile` | Windows: the path cannot be opened, or the bytes are not an image a codec can decode. |
 | `LanguageNotAvailable` | Windows: no OCR engine for the requested language (install the language pack). |
 | `WindowsError` | Another WinRT failure; the message carries the `HRESULT`. |
-| `UnsupportedPlatform` | No system OCR on this OS (Linux, FreeBSD, …). |
+| `LanguageNotAvailable` | Tesseract: no model for a requested language (the message says how to download it). |
+| `CouldNotDecodeImage` | Tesseract: the bytes are not a PNG, JPEG, BMP or GIF. |
+| `UnsupportedPlatform` | No OCR engine at all (a build without Tesseract on Linux, FreeBSD, …). |
 
 A wrong argument type throws a `TypeError` synchronously.
 
@@ -76,7 +88,20 @@ To draw a box over an image of `width × height` pixels:
 
 ### `engine(): string`
 
-`'vision'`, `'windows.media.ocr'` or `'none'`.
+The system engine: `'vision'`, `'windows.media.ocr'`, or `'tesseract'` where
+there is none (Linux).
+
+### `tesseractVersion(): string | null`
+
+`'5.5.5'`, or `null` in a build without Tesseract (`-Dtesseract=false`, wasm).
+
+### `tesseractLanguages(tessdata?: string | null): string[]`
+
+The Tesseract models found on the search path, e.g. `['eng', 'vie']`.
+
+### `tesseractModelName(tag: string): string`
+
+`'vi-VN'` → `'vie'`, `'zh-Hant'` → `'chi_tra'`.
 
 ### `fromTextDetections(detections, imageWidth, imageHeight): OcrResult`
 

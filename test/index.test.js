@@ -7,7 +7,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readFile } = require('node:fs/promises')
 const { join } = require('node:path')
-const { OcrAccuracy, recognize, engine, fromTextDetections, normalizedBoundingBox } = require('..')
+const { OcrAccuracy, recognize, engine, fromTextDetections, normalizedBoundingBox, tesseractVersion } = require('..')
 
 // index.js falls back to the WebAssembly build where no native binary fits
 // (Linux in CI: the package ships macOS and Windows binaries only). That
@@ -16,6 +16,8 @@ const native = Object.keys(require.cache).some((file) => file.endsWith('.node'))
 const hasEngine = native && (process.platform === 'darwin' || process.platform === 'win32')
 const skip = !hasEngine && `no system OCR engine here (${process.platform}, ${native ? 'native' : 'wasm fallback'})`
 const nativeOnly = !native && 'loaded the WebAssembly fallback'
+// Native builds include Tesseract (test/tesseract.test.mjs).
+const hasTesseract = native && typeof tesseractVersion === 'function' && tesseractVersion() != null
 const fixture = (name) => join(__dirname, 'fixtures', name)
 const lineFixture = fixture('line-layout.png')
 
@@ -45,7 +47,7 @@ test('OcrAccuracy is the numeric enum of napi-rs', () => {
 })
 
 test('engine', () => {
-  const expected = (native && { darwin: 'vision', win32: 'windows.media.ocr' }[process.platform]) || 'none'
+  const expected = (native && { darwin: 'vision', win32: 'windows.media.ocr' }[process.platform]) || (hasTesseract ? 'tesseract' : 'none')
   assert.equal(engine(), expected)
 })
 
@@ -69,7 +71,7 @@ test('a missing file rejects', { skip }, async () => {
   await assert.rejects(recognize(fixture('missing.png')))
 })
 
-test('recognize rejects where there is no engine', { skip: nativeOnly || (hasEngine && 'has an engine') }, async () => {
+test('recognize rejects where there is no engine', { skip: nativeOnly || ((hasEngine || hasTesseract) && 'has an engine') }, async () => {
   await assert.rejects(recognize(lineFixture), { code: 'UnsupportedPlatform' })
   await assert.rejects(recognize(await readFile(lineFixture), OcrAccuracy.Fast, ['fr']), { code: 'UnsupportedPlatform' })
 })
@@ -83,6 +85,9 @@ test('an aborted signal rejects with AbortError', { skip: nativeOnly }, async ()
   const controller = new AbortController()
   controller.abort()
   await assert.rejects(recognize(lineFixture, undefined, undefined, controller.signal), { name: 'AbortError' })
+  if (hasTesseract) {
+    await assert.rejects(recognize(lineFixture, undefined, undefined, controller.signal, { engine: 'tesseract' }), { name: 'AbortError' })
+  }
 })
 
 test('fromTextDetections orders rows and normalizes boxes', () => {
